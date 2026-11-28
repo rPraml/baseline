@@ -8,7 +8,7 @@ import time
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
-from probe import LINT_DIAGNOSTIC, copy_fixture, require
+from probe import copy_fixture, require
 
 IMAGE = "sonarqube@sha256:7b2296713a92b8ea0dd7a083a25faadc59376c9a1e6daf2744a89711c54ea1ba"
 SCANNER = "org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar"
@@ -60,16 +60,16 @@ def verify_sonar(output, build, java_home):
         password = secrets.token_urlsafe(32) + "Aa0!"
         api("/api/users/change_password", {"login": "admin", "previousPassword": "admin", "password": password}, basic("admin"))
         admin = basic(password)
-        api("/api/projects/create", {"project": PROJECT, "name": PROJECT}, admin)
+        api("/api/projects/create", {"project": PROJECT, "name": PROJECT, "mainBranch": "main"}, admin)
         token = api("/api/user_tokens/generate", {"name": "issue-1-local-probe", "projectKey": PROJECT,
                                                 "type": "PROJECT_ANALYSIS_TOKEN"}, admin)["token"]
         env = {"SONAR_HOST_URL": base, "SONAR_TOKEN": token, "SONAR_USER_HOME": str(output / "sonar-cache")}
         work = copy_fixture(output, "sonar-java")
-        build("sonar-build-diagnostic", work, LINT_DIAGNOSTIC, "clean", "verify",
+        build("sonar-build", work, "clean", "verify",
               markers=("All coverage checks have been met.",))
         scan = [SCANNER, f"-Dsonar.projectKey={PROJECT}", f"-Dsonar.java.jdkHome={java_home}",
                 "-Dsonar.qualitygate.wait=true", "-Dsonar.qualitygate.timeout=90"]
-        scan_log = build("sonar-main-diagnostic", work, *scan, extra_env=env,
+        scan_log = build("sonar-main", work, *scan, extra_env=env,
                          markers=("Configured Java source version (sonar.java.source): 25", "Sensor JavaSensor",
                                   "Importing 1 report(s)", "QUALITY GATE STATUS: PASSED"))
         require("Unable to parse source file" not in scan_log, "SonarJava encountered a parser error")
@@ -84,8 +84,6 @@ def verify_sonar(output, build, java_home):
         require(conditions.get("new_coverage") == "80", "Unexpected stock gate new-coverage threshold")
         evidence = {"measures": measured, "stock_gate_thresholds": conditions}
         (output / "sonar-evidence.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
-        build("sonar-pr-unsupported", work, *scan, "-Dsonar.pullrequest.key=1", "-Dsonar.pullrequest.branch=probe",
-              "-Dsonar.pullrequest.base=main", status=1, markers=("Developer Edition", "sonar.pullrequest"), extra_env=env)
         docker("stop", "-t", "10", container)
         build("sonar-outage", work, *scan, status=1, markers=("Failed to query server version",), extra_env=env)
     finally:

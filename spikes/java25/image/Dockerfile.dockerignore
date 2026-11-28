@@ -1,0 +1,9 @@
+**
+!image/
+!image/Dockerfile
+!image/debian-packages.txt
+!image/format
+!image/style.sha256
+!image/vendor.sha256
+!style/
+!style/baseline-java.xml

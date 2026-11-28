@@ -1,0 +1,7 @@
+package dev.praml.spike;
+
+final class DeprecatedCall {
+    long threadId(Thread thread) {
+        return thread.getId();
+    }
+}

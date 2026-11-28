@@ -12,7 +12,6 @@ import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
-LINT_DIAGNOSTIC = "-Dspike.lint=-Xlint:all,-processing"
 PIT = "org.pitest:pitest-maven:1.30.2:mutationCoverage"
 FORMAT_IMAGE = "baseline-java25-formatter:idea-2025.2.6.5"
 IDE_BUILD = "IC-252.28539.166"
@@ -64,15 +63,22 @@ def maven_runner(output, maven_home, java_home):
     return build
 
 
+def patch_pom(work, old, new):
+    pom = work / "pom.xml"
+    source = pom.read_text(encoding="utf-8")
+    require(source.count(old) == 1, "Expected exactly one POM fragment to patch")
+    pom.write_text(source.replace(old, new), encoding="utf-8")
+
+
 def verify_build(output, build):
     first = copy_fixture(output, "fixture-cold")
     positive = ("Tests run: 3, Failures: 0, Errors: 0, Skipped: 0", "All coverage checks have been met.")
-    build("build-cold-diagnostic", first, LINT_DIAGNOSTIC, "clean", "verify", markers=positive)
+    build("build-cold", first, "clean", "verify", markers=positive)
     second = copy_fixture(output, "fixture-warm")
     name = "java25-fixture-0.0.1-SNAPSHOT.jar"
     jar_hash = digest(first / "target" / name)
     for sample in range(1, 4):
-        build(f"build-warm-{sample}-diagnostic", second, "-o", LINT_DIAGNOSTIC, "clean", "verify", markers=positive)
+        build(f"build-warm-{sample}", second, "-o", "clean", "verify", markers=positive)
         require(jar_hash == digest(second / "target" / name), "JARs differ between workspaces")
     with ZipFile(first / "target" / name) as jar:
         classes = [jar.read(entry) for entry in jar.namelist() if entry.endswith(".class")]
@@ -84,36 +90,42 @@ def verify_build(output, build):
         if counter.attrib["type"] in ("LINE", "BRANCH"):
             print(f"JaCoCo: {counter.attrib}", flush=True)
 
-    build("pit-positive-diagnostic", second, LINT_DIAGNOSTIC, PIT, markers=("BUILD SUCCESS",))
+    build("pit-positive", second, PIT, markers=("BUILD SUCCESS",))
     mutations = ET.parse(second / "target/pit-reports/mutations.xml").getroot().findall("mutation")
     killed = sum(m.get("status") == "KILLED" for m in mutations)
     require(mutations and 100 * killed >= 75 * len(mutations), "PIT score below 75% or missing mutants")
     print(f"PIT: {killed}/{len(mutations)} killed", flush=True)
-    build("local-install-diagnostic", second, LINT_DIAGNOSTIC, "install", markers=("BUILD SUCCESS",))
+    build("local-install", second, "install", markers=("BUILD SUCCESS",))
     installed = output / "repository/dev/praml/spike/java25-fixture/0.0.1-SNAPSHOT"
     require(digest(installed / name) == jar_hash, "Installed JAR differs")
     pom = ET.parse(installed / name.replace(".jar", ".pom"))
     require(pom.findtext("{*}modelVersion") == "4.0.0", "Unexpected installed POM model")
 
     strict = copy_fixture(output, "strict")
-    build("strict-processing-blocker", strict, "-o", "clean", "verify", status=1,
+    patch_pom(strict, "<arg>-Xlint:all,-processing</arg>", "<arg>-Xlint:all</arg>")
+    build("strict-processing-control", strict, "-o", "clean", "verify", status=1,
           markers=("[processing] No processor claimed", "warnings found and -Werror specified"))
+    broken = copy_fixture(output, "broken-processor")
+    patch_pom(broken, "lombok.launch.AnnotationProcessorHider$AnnotationProcessor", "fixture.MissingProcessor")
+    build("broken-processor", broken, "-o", "compile", status=1,
+          markers=("Annotation processor 'fixture.MissingProcessor' not found",))
 
     cases = {
         "RefEq": ("[ReferenceEquality]",),
         "NullReturn": ("[NullAway]", "returning @Nullable"),
         "RawType": ("[rawtypes]", "warnings found and -Werror specified"),
+        "DeprecatedCall": ("[deprecation]", "warnings found and -Werror specified"),
     }
     for variant, markers in cases.items():
         work = copy_fixture(output, variant)
         shutil.copyfile(ROOT / f"negatives/{variant}.java.txt", work / f"src/main/java/dev/praml/spike/{variant}.java")
-        build(variant, work, "-o", LINT_DIAGNOSTIC, "compile", status=1, markers=markers)
+        build(variant, work, "-o", "compile", status=1, markers=markers)
 
     thin = copy_fixture(output, "weak-tests")
     shutil.copyfile(ROOT / "negatives/SampleTest.java.txt", thin / "src/test/java/dev/praml/spike/SampleTest.java")
-    build("jacoco-negative", thin, "-o", LINT_DIAGNOSTIC, "verify", status=1,
+    build("jacoco-negative", thin, "-o", "verify", status=1,
           markers=("Tests run: 1, Failures: 0, Errors: 0", "lines covered ratio is", "branches covered ratio is"))
-    build("pit-negative", thin, "-o", LINT_DIAGNOSTIC, PIT, status=1, markers=("Mutation score of ", "below threshold of 75"))
+    build("pit-negative", thin, "-o", PIT, status=1, markers=("Mutation score of ", "below threshold of 75"))
 
 
 def docker_formatter(output, idea_home):

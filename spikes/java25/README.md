@@ -1,9 +1,18 @@
 # Maven 4 / Java 25 compatibility spike
 
 Evidence for [issue #1](https://github.com/rPraml/baseline/issues/1), not a reusable parent, release or Baseline gate.
-**Do not adopt this tuple unchanged.** In the strict fixture, Lombok and javac's full lint set fail together.
-Community Build does not provide PR analysis, and the images are not cleared for rollout.
-No standards, thresholds, workflows, consumers or persistent infrastructure were changed.
+The [round 9 decisions](../../profiles/java.md#compatibility-spike-decisions-round-9) are the basis for this update.
+The targeted Lombok lint exception is validated for the fixture; the full images and release path are **not cleared for rollout**.
+No other lint category, threshold, workflow, consumer or persistent infrastructure was changed.
+
+| Round 9 workstream | Result |
+| --- | --- |
+| Lombok 1.18.48 / JDK 25 | `-Xlint:all,-processing` with `-Werror`; positive build and negative compiler/processor controls. |
+| [Maven Central](central/README.md) | Documented Portal bundle/API with `USER_MANAGED`; real Maven 4 artifacts, exact-byte checks and local mock upload only. No live validation or publication. |
+| [Complete formatter image](image/README.md) | Versioned `linux/amd64` candidate with fixed Debian package versions, vendor and style checksums, offline smoke tests and a GHCR update proposal. Redistribution and release remain blocked. |
+| [Security triage](security/README.md) | Separate scored, unscored and fix-available findings. No automatic allowance or individual exception granted. |
+| [Changed-code coverage](coverage/README.md) | JaCoCo + Git diff: 100% passed; 50% failed despite the overall coverage gate passing. Does not replace security-critical coverage ≥95%. |
+| SonarQube Community Build | Main only after merge and nightly. Not run on PRs; absence is not approval. |
 
 ## Reproduce on Linux x86-64
 
@@ -70,23 +79,27 @@ process environment, empty settings and a separate dependency cache.
 | PIT | **1.30.2** / JUnit 5 adapter **1.2.3** | Six mutants, all killed; same fixture with one test fails the unchanged **75%** gate (50%). Runs separately from `verify`, not wired into CI. |
 | Reproducibility | JAR plugin **3.5.0** / Install plugin **3.1.4** | Clean builds in two workspaces with fixed `project.build.outputTimestamp` produce byte-identical JARs; local `install` has the same JAR and a 4.0.0 POM. No cross-OS, cross-JDK or signed-artifact guarantee. |
 
-**Strict build blocker:** the only successful integrated builds are deliberately labelled `diagnostic`.
-They change `-Xlint:all` to `-Xlint:all,-processing` **for the experiment only** to isolate compiler-tool behaviour
-without the processor-claim diagnostic. `-Werror` stays enabled, and a raw `List` is rejected as `[rawtypes]` under that
-configuration. Standalone use of the fixture POM defaults to strict lint; the strict failure is asserted, not waived.
-Decide whether to wait for a compatible upstream combination or approve a documented treatment of that specific
-processor diagnostic after validating generated code and processor failures in real projects. Do not carry over the
-local diagnostic switch as an approved policy exception.
+**Round 9 lint validation:** the fixture POM now uses a literal `-Xlint:all,-processing` with `failOnWarning=true`.
+The generated Lombok constructor/getter are used by real tests. The control with full `-Xlint:all` still fails on
+`[processing] No processor claimed…`. Removing the configured processor by substituting a nonexistent processor class
+still fails compilation. Raw types and use of a deprecated API fail with their own javac lint diagnostics and the
+`-Werror` diagnostic; Error Prone and NullAway negatives remain blocking. Only the isolated controls modify temporary
+POM copies. This is fixture validation of the owner-approved narrow exception, not a waiver for other lint categories
+or for the JVM's separate Lombok `sun.misc.Unsafe` warning.
 
 The fixture uses POM model 4.0.0. [Maven 4's 4.1.0 build model and 4.0.0 consumer POM](https://maven.apache.org/whatsnewinmaven4.html)
 are distinct; test published *parent* semantics and the Spring Boot BOM design separately. The
 [official Central publishing plugin](https://github.com/sonatype-nexus-community/central-publishing-maven-plugin#compatibility)
 reports that Maven 4 is unsupported and that its lifecycle extension can result in a successful `deploy` without an
-upload. Local `install` is not a publishing test. Before release, choose and verify a supported Central Portal upload
-path for the **same verified artifacts**, namespace, license/POM metadata, required ancillary artifacts and signatures,
-checksums, SBOM, provenance and human approval. No `deploy` or upload was attempted.
+upload. The independent [Central probe](central/README.md) validated the supported alternative contract locally:
+assemble a Portal bundle from the **same verified artifacts**, then use `USER_MANAGED` via the Portal API (or the
+manual Portal bundle path). Live namespace, authentication, signatures, metadata, release gates and acceptance are
+not validated. No Maven `deploy`, Central write endpoint, real deployable signature or release was used.
 
-## Formatter and style results
+## Formatter and style results (mounted-archive baseline)
+
+The full image and its separate results are in the [round 9 image report](image/README.md). The tests below
+characterize the previous mounted-archive wrapper using the identical formatter build and XML.
 
 Pinned IntelliJ IDEA **Community Edition 2025.2.6.5**, build **IC-252.28539.166**, uses its bundled JBR
 **21.0.9+10-b1038.91** to run the CLI; that is not the project compiler. The candidate
@@ -166,20 +179,20 @@ Embedded H2 is for evaluation only, not a deployment recommendation.
 - Main analysis used Java source level 25, compiled classes and the JDK 25 symbol path. It imported one JaCoCo XML
   report, returned 100% fixture line and branch coverage and passed the *stock* Sonar way gate when the scanner waited
   for the result. SCA was skipped by Sonar, and the synthetic copy had no source-control metadata. Neither is a pass.
-- Explicit `sonar.pullrequest.*` parameters were rejected with the Developer Edition message. A stopped server also
-  failed the scanner with exit 1. No PR decoration, branch analysis, GitHub status enforcement or outage workflow was
-  tested. Do not submit PR analyses as main-branch scans.
-- The stock gate has `new_coverage < 80` as its failure condition, not Baseline's 90%. On first analysis, the API
-  returned **no** `new_coverage`; the green stock gate proves neither changed-line coverage nor a new-code quality
-  gate. Define the SCM base and metric/denominator, treatment of small or empty diffs, renames, generated code, merged
-  reports and security-critical classification. Validate separate changed-code coverage ≥90% and security-critical
-  line coverage ≥95%, with negative fixtures, before claiming them.
+- The round 8 PR-parameter rejection is historical evidence only. The current probe creates a `main` project and
+  performs main analysis and an outage control only. Server startup took **101.76 s**, main scan and stock-gate wait
+  **52.86 s**, and the stopped-server control failed with exit 1 after **15.58 s**.
+- The stock gate has `new_coverage < 80` as a failure condition and the first analysis returned no `new_coverage`.
+  It is not Baseline's 90% gate. The separate [JaCoCo/Git-diff check](coverage/README.md) is independent of Sonar.
 
-Keep the profiles' existing modes: local **off** means not run, CI **advisory** must show findings/outages without
-counting as a passed gate, and **required** must fail closed on errors, timeouts and unacceptable gate status once
-supported and owner-configured. A main-only persistent Community Build can support post-merge/nightly advisory analysis;
-PR-level Sonar enforcement requires an owner decision (supported edition/service or separately approved enforcement).
-The outage experiment verified scanner failure, not wiring of a required CI job. No mode changes were made.
+**CI design, not installed:** run Community Build only on trusted protected-`main` updates after merge and on a
+nightly schedule that resolves/checks out current `main`. Confirm `refs/heads/main` and the exact tested commit before
+making a project-scoped token available. Prevent direct pushes or bypasses with owner-configured protection before
+using a `push` trigger as a proxy for merged changes. No scanner, token, PR decoration, Sonar required check, or
+main-branch impersonation from PR/PR-target/merge-queue events; report **not run**, not passed, if reporting scope.
+Run non-Sonar PR gates unchanged, including the independent changed-code gate once trusted wiring is validated.
+Preserve owner-selected advisory/required behavior on eligible Main/nightly scans: report findings/outages in advisory
+mode; required mode fails closed. No runner, server, protection or gate mode was changed by this spike.
 
 ## Wall-clock measurements
 
@@ -190,14 +203,15 @@ median is descriptive, not a performance guarantee. Neither repeated checks nor 
 
 | Scope | Cold | Warm samples (s) | Warm median |
 | --- | ---: | --- | ---: |
-| Maven `clean verify`, diagnostic; new dependency cache and online vs the same populated cache offline, still clean | 25.60 s | 15.73, 13.70, 10.66 | 13.70 s |
-| Docker IntelliJ `-dry`, six Java files; new IDEA state vs reused state and fresh process/container each run | 13.01 s | 12.90, 11.70, 11.85 | 11.85 s |
+| Round 9 Maven `clean verify`; empty dependency cache online vs populated offline, both clean | 43.38 s | 27.87, 20.00, 22.57 | 22.57 s |
+| Round 8 Maven diagnostic run (historical comparator) | 25.60 s | 15.73, 13.70, 10.66 | 13.70 s |
+| Round 8 mounted IntelliJ `-dry`, six files; fresh vs reused IDEA state, fresh process/container | 13.01 s | 12.90, 11.70, 11.85 | 11.85 s |
 
-The fixture JAR SHA-256 was `77094059fb80a91180e0d930b9bd38fba9c9037f2ff7f4a924c7d4fb8fb6cfa4` across runs.
-The earlier Maven run took **28.17 s** cold and **11.23/11.00/12.14 s** warm.
-Separate measurements: PIT positive **8.93 s** (compiled classes reused); Sonar server startup **87.72 s**
-after image pull, main scanner **34.38 s** including scanner bootstrap and gate wait (project-scoped token run). Earlier formatter iteration on the same six
-positive files took **6.45 s** cold and **6.29/8.55/10.46 s** warm; measurements overlap other server/scan activity.
+Round 9 ran in parallel with the coverage, Sonar and image probes; this is not evidence of a performance regression.
+The updated fixture produced identical JARs in four clean builds (SHA-256
+`df9d59cd41b8840f40963c771285f85186421a5867a8f2aadb3fc239c42c6ea7`). PIT took **17.61 s** with classes reused.
+The [full formatter image](image/README.md), [Central bundle](central/README.md), and [changed-code coverage](coverage/README.md)
+have separate measurements.
 Re-measure full provisioning and representative source trees on a GitHub-hosted runner before drawing conclusions
 about the ten-minute PR target. Runner cost, AI cost and human review effort were not measured.
 
@@ -214,14 +228,15 @@ change with Gitleaks (Debian package 8.16.0) found no leaks. No failed assertion
 
 ## Adoption decisions
 
-- Keep this isolated until the strict lint/Lombok conflict and the supported Maven Central release flow are resolved.
-  Validate real parent configurations (including Spring Boot, multi-module and applicable integration/native cases)
-  and the final Maven version with positive and negative fixtures before rollout.
-- Select the formatter distribution/update policy and CI cache strategy after license, vulnerability and timing review.
-  The demonstrated combined IntelliJ/Checkstyle boundary is a candidate, not installed enforcement.
-- Decide on Sonar edition/modes, finding thresholds and changed/security-critical coverage implementation. Public repo
-  Actions were enabled at inspection time, but `main` reported unprotected; enforcement, plan capabilities and trusted
-  status checks for untrusted PRs remain to be implemented/verified, not granted by this report.
+- Validate the narrow compiler exception in real parent configurations (including Spring Boot, multi-module and
+  applicable integration/native cases), and recheck the final Maven version. A live signed staging trial needs
+  separate owner authorization after all release gates, namespace and artifact provenance are verified.
+- Resolve redistribution obligations, scanner coverage, security fixes and freshness of all image inputs before GHCR.
+  The complete image and update/promotion design are candidates, not installed enforcement.
+- Implement trusted report/commit binding and multi-module coverage, and define the separate ≥95% security-critical
+  coverage scope. Public repo Actions were enabled at initial inspection, but `main` reported unprotected;
+  verify plan capabilities and protections before installing trusted checks or Main/nightly analysis.
 - Required security, licensing, coverage and applicable architecture checks outside this experiment are **not validated**.
   No silent skips, threshold reductions, CI/protection changes, publishing or consumer changes. Independent review and
-  human approval are still required before merge.
+  human approval are still required before merge. The round 9 independent AI review led to disabling host Maven startup
+  hooks in the loopback probe and checking the changed-line metric's inlined-constant blind spot.
