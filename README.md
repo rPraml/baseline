@@ -1,9 +1,13 @@
 # Baseline
-
-Versioned engineering policies and reusable quality configurations for software projects. Maven is the default for Java backends; Gradle is appropriate for Android and justified exceptions.
-
-Status: initial policy drafting. No released standard or validated shared build configuration yet.
-
-See [standards](STANDARDS.md) and [Java profile](profiles/java.md).
-
-Planned Maven coordinates: `dev.praml:baseline-parent` and `dev.praml:baseline-spring-boot-parent`. Additional configuration artifacts such as `baseline-checkstyle` and `baseline-spotbugs` may be introduced if needed. Never store project secrets here.
+Versioned engineering standards and reusable build configurations for professional software projects, including agent-assisted development.
+The owner has accepted 131 policy decisions across seven rounds. Implementation and compatibility validation are pending; no released artifacts yet.
+- [General standards](STANDARDS.md)
+- [Java](profiles/java.md)
+- [Testing](profiles/testing.md)
+- [Security](profiles/security.md)
+- [CI and releases](profiles/ci.md)
+- [Architecture and agents](profiles/architecture.md)
+- [Web and infrastructure](profiles/web.md)
+- [Definition of Done](DEFINITION_OF_DONE.md)
+- [Roadmap](ROADMAP.md)
+Planned Maven Central coordinates: dev.praml:baseline-parent and dev.praml:baseline-spring-boot-parent. Optional configuration artifacts baseline-checkstyle and baseline-spotbugs if justified. Apache-2.0 intended; canonical license still to be added before distribution.

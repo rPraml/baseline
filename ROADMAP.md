@@ -1,7 +1,9 @@
-# Baseline — Roadmap
-1. Finalize policy and select compatible tool versions.
-2. Build and test Maven parent profiles and reusable CI; add canonical Apache-2.0 license before distribution.
-3. Pilot in a Java reference project; measure runtime and coverage, fix false positives.
-4. Release versioned standards and migrate consumers explicitly.
-5. Add web/container profiles and optional centralized reporting.
-No released configuration yet.
+# Roadmap
+Accepted policy is complete; implementation is not.
+1. Compatibility spike: Maven 4 / Java 25 / JDT / Lombok / Error Prone / NullAway / PIT / SonarQube. Record versions and unresolved gates.
+2. Implement generic and Spring Boot Maven parents and test fixtures, including intentional failures and reproducibility. Add canonical Apache-2.0 license and repository baseline docs.
+3. Implement security, CI/release workflows, conformance checks and agent templates. Validate permissions and SonarQube setup; no silent bypass.
+4. Pilot in a Java reference project, then pi-bridge with explicit approval; measure PR duration and fix false positives.
+5. Publish Baseline 1.0.0 after human approval and Maven Central namespace/signing verification.
+6. Integrate Sortghost with explicit approval; add validated web/container profiles and fixtures as needed.
+No released configuration yet. No consumer repository or infrastructure changes authorized by this roadmap.
