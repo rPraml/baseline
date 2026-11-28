@@ -42,7 +42,7 @@ Validate Maven 4, JDK 25, selected formatter, Lombok, Error Prone, NullAway, PIT
 ## Compatibility spike decisions (round 9)
 - Retain Maven 4; validate a supported alternative Central upload of the same verified artifacts.
 - Permit `-Xlint:all,-processing` only after positive and negative validation; retain `-Werror` and all other lint categories.
-- Publish a complete versioned IntelliJ formatter image, subject to distribution license and security clearance; pin consumer image digests.
+- Superseded: use official JetBrains container images for IntelliJ formatting, preferably directly with a versioned wrapper and style configuration. Evaluate Qodana JVM Community for check/write, offline operation, Java 25 compatibility and idempotence. Do not package the full IntelliJ distribution ourselves. Publish a derived image only after explicit redistribution rights and security clearance are established; pin official image digests and automate updates. If unsuitable, seek owner decision before choosing another distribution.
 - SonarQube Community Build: main-only post-merge and nightly analysis; no PR analysis or false pass for skipped analysis.
 - Enforce changed-code coverage >=90% separately using JaCoCo and Git diff; validate denominator and edge cases, retain security-critical coverage >=95%.
 - Update and triage security findings; only justified, scoped, expiring individual exceptions. Unscored findings require manual assessment before clearance.
