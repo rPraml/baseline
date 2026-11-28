@@ -38,3 +38,12 @@ Validate Maven 4, JDK 25, selected formatter, Lombok, Error Prone, NullAway, PIT
 - Reformat existing line breaks according to canonical rules rather than preserving them.
 - Formatter exceptions require documented justification.
 - Use pinned IntelliJ version defaults for remaining settings. Verify actual formatter output with fixtures; enforce rules not reliably handled by formatter using minimal Checkstyle where feasible.
+
+## Compatibility spike decisions (round 9)
+- Retain Maven 4; validate a supported alternative Central upload of the same verified artifacts.
+- Permit `-Xlint:all,-processing` only after positive and negative validation; retain `-Werror` and all other lint categories.
+- Publish a complete versioned IntelliJ formatter image, subject to distribution license and security clearance; pin consumer image digests.
+- SonarQube Community Build: main-only post-merge and nightly analysis; no PR analysis or false pass for skipped analysis.
+- Enforce changed-code coverage >=90% separately using JaCoCo and Git diff; validate denominator and edge cases, retain security-critical coverage >=95%.
+- Update and triage security findings; only justified, scoped, expiring individual exceptions. Unscored findings require manual assessment before clearance.
+- Pin Docker package versions and automate updates.
