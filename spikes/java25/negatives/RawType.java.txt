@@ -1,0 +1,9 @@
+package dev.praml.spike;
+
+import java.util.List;
+
+final class RawType {
+    int count(List items) {
+        return items.size();
+    }
+}

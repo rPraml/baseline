@@ -1,0 +1,8 @@
+**
+!image/
+!image/Dockerfile
+!image/format
+!image/style.sha256
+!image/vendor.sha256
+!style/
+!style/baseline-java.xml

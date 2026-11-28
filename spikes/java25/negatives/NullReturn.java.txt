@@ -1,0 +1,11 @@
+package dev.praml.spike;
+
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+@NullMarked
+final class NullReturn {
+    String invalid(@Nullable String value) {
+        return value;
+    }
+}

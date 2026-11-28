@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+
+usage() {
+    printf '%s\n' 'Usage: format {check|write} <Java source directory>' >&2
+    exit 2
+}
+
+[ "$#" -eq 2 ] || usage
+mode=$1
+case "$mode" in check | write) ;; *) usage ;; esac
+[ "$(id -u)" -ne 0 ] || {
+    echo 'Run this formatter probe as a non-root user.' >&2
+    exit 2
+}
+spike=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
+# Keep realpath's output terminator until after command substitution, so a
+# directory name ending in newline cannot silently become a sibling path.
+newline='
+'
+resolved=$(realpath -e -- "$2" && printf '.') || usage
+source=${resolved%"$newline".}
+if [ ! -d "$source" ] || [ "$source" = / ]; then
+    usage
+fi
+style="$spike/style/baseline-java.xml"
+# Docker parses --mount as CSV; do not reinterpret path characters as mount options.
+case "$source$style" in *','* | *'"'* | *"$newline"*) usage ;; esac
+[ -n "$(find "$source" -type f -name '*.java' -print -quit)" ] || {
+    echo 'No Java files to format.' >&2
+    exit 2
+}
+image=docker.io/jetbrains/qodana-jvm-community@sha256:d14060d3c0d968c344fcbbc1f6631beeb0e4392cb38602de44a96dccd50e989c
+mount="type=bind,source=$source,target=/work"
+if [ "$mode" = check ]; then
+    mount="$mount,readonly"
+    set -- -dry
+else
+    set --
+fi
+
+exec docker run --rm --pull=never --platform linux/amd64 --network none --cap-drop ALL \
+    --security-opt no-new-privileges --read-only --user "$(id -u):$(id -g)" \
+    --tmpfs /tmp:rw,exec,nosuid,nodev,mode=1777,size=512m \
+    --tmpfs /mnt/agent/work:rw,nosuid,nodev,mode=1777,size=128m \
+    -e HOME=/tmp/formatter -e JAVA_TOOL_OPTIONS=-Duser.home=/tmp/formatter -e QODANA_TOKEN= \
+    --mount "$mount" --mount "type=bind,source=$style,target=/style.xml,readonly" \
+    --workdir /work --entrypoint /opt/idea/bin/format.sh "$image" \
+    "$@" -s /style.xml -r -m '*.java' -charset UTF-8 /work

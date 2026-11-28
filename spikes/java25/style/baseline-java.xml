@@ -1,0 +1,34 @@
+<code_scheme name="Baseline Java (candidate)" version="173">
+    <option name="RIGHT_MARGIN" value="140"/>
+    <JavaCodeStyleSettings>
+        <option name="CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND" value="2147483647"/>
+        <option name="NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND" value="2147483647"/>
+        <option name="PACKAGES_TO_USE_IMPORT_ON_DEMAND">
+            <value/>
+        </option>
+        <option name="IMPORT_LAYOUT_TABLE">
+            <value>
+                <package name="" withSubpackages="true" static="false"/>
+                <emptyLine/>
+                <package name="" withSubpackages="true" static="true"/>
+            </value>
+        </option>
+    </JavaCodeStyleSettings>
+    <codeStyleSettings language="JAVA">
+        <option name="KEEP_LINE_BREAKS" value="false"/>
+        <option name="KEEP_SIMPLE_METHODS_IN_ONE_LINE" value="false"/>
+        <option name="IF_BRACE_FORCE" value="3"/>
+        <option name="FOR_BRACE_FORCE" value="3"/>
+        <option name="WHILE_BRACE_FORCE" value="3"/>
+        <option name="METHOD_PARAMETERS_WRAP" value="4"/>
+        <option name="ALIGN_MULTILINE_PARAMETERS" value="false"/>
+        <option name="METHOD_CALL_CHAIN_WRAP" value="4"/>
+        <option name="WRAP_FIRST_METHOD_IN_CALL_CHAIN" value="true"/>
+        <indentOptions>
+            <option name="USE_TAB_CHARACTER" value="false"/>
+            <option name="INDENT_SIZE" value="4"/>
+            <option name="CONTINUATION_INDENT_SIZE" value="8"/>
+            <option name="TAB_SIZE" value="4"/>
+        </indentOptions>
+    </codeStyleSettings>
+</code_scheme>

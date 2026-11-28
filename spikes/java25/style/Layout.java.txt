@@ -1,0 +1,43 @@
+package dev.praml.spike;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static java.lang.Math.max;
+import static java.lang.Math.min;
+
+final class Layout {
+    int simple() {
+        return 1;
+    }
+
+    int braces(int size) {
+        if (size < 0) {
+            size = 0;
+        }
+        for (int step = 0; step < 2; step++) {
+            size = max(step, size);
+        }
+        for (int step : List.of(1, 2)) {
+            size = max(step, size);
+        }
+        while (size > 0) {
+            size = min(0, size - 1);
+        }
+        return size;
+    }
+
+    void parameters(String descriptiveFirstParameter,
+            String descriptiveSecondParameter,
+            String descriptiveThirdParameter,
+            String descriptiveFourthParameter) {
+    }
+
+    String chain() {
+        return new StringBuilder("first synthetic value")
+                .append("second synthetic value")
+                .append("third synthetic value")
+                .append("fourth synthetic value")
+                .toString();
+    }
+}
