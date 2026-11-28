@@ -1,0 +1,12 @@
+package dev.praml.spike;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class SampleTest {
+    @Test
+    void acceptsOneExample() {
+        assertTrue(new Sample(2).accepts("ab"));
+    }
+}

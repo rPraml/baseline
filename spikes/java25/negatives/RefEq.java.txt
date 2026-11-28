@@ -1,0 +1,7 @@
+package dev.praml.spike;
+
+final class RefEq {
+    boolean matches(String left, String right) {
+        return left == right;
+    }
+}
