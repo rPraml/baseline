@@ -1,5 +1,5 @@
 # Security (round 4)
-1. Dependabot.
+1. Renovate preferred for daily automated dependency update proposals (supersedes the original Dependabot choice). Follow the container update policy in profiles/web.md; existing security gates and human approvals remain mandatory.
 2. OSV Scanner checks CycloneDX SBOM; OWASP Dependency-Check removed.
 3. Block CVSS >=7.0.
 4. Document risk assessment and expiry for CVE exceptions.

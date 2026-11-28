@@ -12,6 +12,14 @@
 11. Generate REST clients from OpenAPI where useful.
 12. Hadolint mandatory.
 13. Trusted base images pinned by digest and automatically updated.
+
+### Container security update policy (owner-approved)
+
+- Prefer Renovate for daily automated dependency update proposals, including base image digests, Maven, npm, GitHub Actions and custom vendor versions/checksums.
+- Install current packages from official APT repositories by default; do not pin individual APT package versions unless justified. Allow a narrowly scoped, documented Hadolint DL3008 exception for this policy.
+- Rebuild container candidates daily without build cache, refreshing package indexes and applying available security updates (including inherited packages). Scan existing published image digests daily against refreshed vulnerability data; notify on actionable findings or failed checks.
+- Require Trivy, SBOM, applicable license checks and functional tests before promotion; preserve existing security thresholds, exception rules and human release approval. Publish immutable versioned images and record installed package versions in the SBOM. Consumers pin digests and receive automated update proposals.
+- Mutable APT repositories mean independent Docker rebuilds need not be byte-identical. Build once and promote the same verified image digest; reproducible Java builds remain required.
 14. Non-root, minimal privileges, read-only filesystem where possible.
 15. AMD64 and ARM64 for publicly distributed server applications.
 16. GHCR default container registry.

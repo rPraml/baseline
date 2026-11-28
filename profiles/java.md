@@ -46,4 +46,4 @@ Validate Maven 4, JDK 25, selected formatter, Lombok, Error Prone, NullAway, PIT
 - SonarQube Community Build: main-only post-merge and nightly analysis; no PR analysis or false pass for skipped analysis.
 - Enforce changed-code coverage >=90% separately using JaCoCo and Git diff; validate denominator and edge cases, retain security-critical coverage >=95%.
 - Update and triage security findings; only justified, scoped, expiring individual exceptions. Unscored findings require manual assessment before clearance.
-- Pin Docker package versions and automate updates.
+- Superseded by the owner-approved container update policy: do not pin individual APT packages by default. Follow profiles/web.md; keep the IntelliJ distribution version and SHA-256 pinned and automate update proposals.
