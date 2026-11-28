@@ -20,3 +20,6 @@
 19. Automatic test deployment, human approval for production.
 20. Every substantial change linked to an issue.
 Validate GitHub plan and SonarQube capabilities. Isolate untrusted PRs from privileged runners and release secrets. Use least privilege. Ensure squash commit titles preserve version semantics. No agent-authorized merge or release.
+
+## Optimization
+Fast: targeted local compile/tests; Verify: required PR gates; Deep: nightly and pre-release extended checks. Parallelize independent jobs selectively, cache dependencies and reuse compiled classes and reports. Measure actual wall time and runner cost. SonarQube: persistent self-hosted Community Build initially; off locally, advisory initially in CI, required when supported and configured by owner. In advisory mode report findings and outages explicitly; required mode fails closed. Never report skipped analysis as passed. Community main-branch analysis after merge and nightly; validate PR analysis and changed-code coverage separately. Required non-Sonar gates remain blocking. Protect gate definitions, workflows and exceptions with special human approval and trusted enforcement outside the PR's control.

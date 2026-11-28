@@ -1,9 +1,11 @@
 # Roadmap
 Accepted policy is complete; implementation is not.
-1. Compatibility spike: Maven 4 / Java 25 / JDT / Lombok / Error Prone / NullAway / PIT / SonarQube. Record versions and unresolved gates.
+1. Compatibility spike: Maven 4 / Java 25 / formatter candidates / Lombok / Error Prone / NullAway / PIT / SonarQube. Record versions and unresolved gates.
 2. Implement generic and Spring Boot Maven parents and test fixtures, including intentional failures and reproducibility. Add canonical Apache-2.0 license and repository baseline docs.
-3. Implement security, CI/release workflows, conformance checks and agent templates. Validate permissions and SonarQube setup; no silent bypass.
+3. Implement security, CI/release workflows, conformance checks and agent templates. Validate permissions and SonarQube Community Build setup and modes; no silent bypass.
 4. Pilot in a Java reference project, then pi-bridge with explicit approval; measure PR duration and fix false positives.
 5. Publish Baseline 1.0.0 after human approval and Maven Central namespace/signing verification.
 6. Integrate Sortghost with explicit approval; add validated web/container profiles and fixtures as needed.
 No released configuration yet. No consumer repository or infrastructure changes authorized by this roadmap.
+
+Stage adoption: Java core first, then pilot and product work; defer Dependency-Track and additional technology profiles until needed. Test plain Java, Spring Boot, multi-module, Lombok, native and intentional failure/security fixtures as applicable. Formatter selection awaits existing IntelliJ configuration. Track CI timing, AI cost and review effort.
