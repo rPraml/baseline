@@ -1,18 +1,25 @@
 # Maven 4 / Java 25 compatibility spike
 
 Evidence for [issue #1](https://github.com/rPraml/baseline/issues/1), not a reusable parent, release or Baseline gate.
-The [round 9 decisions](../../profiles/java.md#compatibility-spike-decisions-round-9) and the [revised container policy](../../profiles/web.md#container-security-update-policy-owner-approved) at main `895bd9a` are the basis for this update. The targeted Lombok lint exception is validated for the fixture; the full images and release path are **not cleared for rollout**. The container follow-up changes only the complete candidate and uses the owner-authorized, instruction-scoped `DL3008` directive. No other gate, workflow, consumer or infrastructure was changed.
+The [official JetBrains container strategy](../../profiles/java.md#compatibility-spike-decisions-round-9) at
+main `6ae1e6d` supersedes self-packaging. The [Qodana formatter probe](qodana/README.md) exercised the unmodified,
+digest-pinned vendor image; the [self-packaged experiment](image/README.md) is historical only. The formatter,
+release path and security findings are **not cleared for rollout**. No gate, consumer, workflow or infrastructure
+was changed.
 
 | Round 9 workstream | Result |
 | --- | --- |
 | Lombok 1.18.48 / JDK 25 | `-Xlint:all,-processing` with `-Werror`; positive build and negative compiler/processor controls. |
 | [Maven Central](central/README.md) | Documented Portal bundle/API with `USER_MANAGED`; real Maven 4 artifacts, exact-byte checks and local mock upload only. No live validation or publication. |
-| [Complete formatter image](image/README.md) | Versioned `linux/amd64` candidate with pinned base digest and vendor/style checksums, current official APT packages including inherited upgrades, an exact installed inventory, offline smoke tests and a GHCR update proposal. Redistribution and release remain blocked. |
-| [Security triage](security/README.md) | Final `0.1.1` rescan: 749 rows, 237 at CVSS ≥7, 48 unscored. The `shadow` refresh removed two unscored rows; the zstd fix remains. No security exception granted. |
+| [Official formatter image](qodana/README.md) | Qodana JVM Community `2026.3` amd64 with the shipped IntelliJ formatter: offline check/write, Java 25, XML and byte-idempotence passed. No Dockerfile; confirm vendor support and license scope for standalone use before adoption. |
+| [Security triage](security/README.md) | Official-image scan: 666 rows, 253 at CVSS ≥7, 44 unscored. Not cleared; no exception. Earlier self-package scans are historical comparisons only. |
 | [Changed-code coverage](coverage/README.md) | JaCoCo + Git diff: 100% passed; 50% failed despite the overall coverage gate passing. Does not replace security-critical coverage ≥95%. |
 | SonarQube Community Build | Main only after merge and nightly. Not run on PRs; absence is not approval. |
 
-## Reproduce on Linux x86-64
+## Reproduce Java builds and historical controls on Linux x86-64
+
+For current formatter reproduction follow [the Qodana guide](qodana/README.md); it requires no IDE archive or
+Docker build. The mounted-archive formatter commands below reproduce the historical compatibility baseline only.
 
 Use Bash, Python 3.11+, curl, GNU tar/coreutils and a local Docker Engine on a trusted test host. Allow network access to
 Maven Central, the download hosts, Docker Hub and Debian mirrors. No private Maven repositories, publishing credentials
@@ -96,8 +103,9 @@ not validated. No Maven `deploy`, Central write endpoint, real deployable signat
 
 ## Formatter and style results (mounted-archive baseline)
 
-The full image and the uncached follow-up results are in the [image report](image/README.md). The tests below
-characterize the previous mounted-archive wrapper using the identical formatter build and XML.
+The current official-image results are in the [Qodana report](qodana/README.md). The tests below characterize the
+previous mounted-archive wrapper and the [superseded full image](image/README.md) using the older Community build
+and the same XML.
 
 Pinned IntelliJ IDEA **Community Edition 2025.2.6.5**, build **IC-252.28539.166**, uses its bundled JBR
 **21.0.9+10-b1038.91** to run the CLI; that is not the project compiler. The candidate
@@ -230,7 +238,7 @@ change with Gitleaks (Debian package 8.16.0) found no leaks. No failed assertion
 | Follow-up | Work deliberately left out of the spike |
 | --- | --- |
 | [#2 – Maven parents](https://github.com/rPraml/baseline/issues/2) | Define `@NullMarked` scope beyond the sample class; verify additional annotation processors (including generated APIs and processor-failure controls) with the narrow lint exception and `-Werror`. Validate real Spring Boot, multi-module and applicable integration/native configurations. |
-| [#9 – formatter clearance](https://github.com/rPraml/baseline/issues/9) and [#3 – CI/security](https://github.com/rPraml/baseline/issues/3) | Clear redistribution and remaining vulnerabilities, cover JBR/native dependencies, complete SBOM/OSV/license checks, and implement daily Renovate proposals, uncached package refresh rebuilds and published-digest rescans. No production workflows installed here. |
+| [#9 – formatter clearance](https://github.com/rPraml/baseline/issues/9) and [#3 – CI/security](https://github.com/rPraml/baseline/issues/3) | Confirm vendor support/licensing for the standalone formatter; resolve remaining findings, JBR/native inventory, SBOM/OSV and license checks. Automate official digest updates and rescans; no self-packaging or derived publishing without explicit clearance. No production workflows installed here. |
 | [#10 – trusted coverage](https://github.com/rPraml/baseline/issues/10) | Treat `N/A` separately from `PASS` (including inlined constants), bind reports to the trusted build SHA, validate multi-module ≥90% coverage, and separately enforce ≥95% security-critical line coverage. |
 | [#11 – Central](https://github.com/rPraml/baseline/issues/11) | Verify namespace, signatures, metadata, Maven 4 parent semantics and exact artifact provenance; any live `USER_MANAGED` validation needs separate owner authorization. |
 | [#12 – protection and benchmarking](https://github.com/rPraml/baseline/issues/12) | Configure owner-approved branch protection and trusted checks; benchmark hosted cold/warm provisioning and representative builds. At initial inspection `main` reported unprotected; no protection or Sonar scheduling changes were made here. |

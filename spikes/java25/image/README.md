@@ -1,6 +1,10 @@
-# Java 25 IntelliJ formatter image — local GHCR candidate
+# Java 25 IntelliJ formatter image — superseded historical experiment
 
-**Do not publish.** This `linux/amd64` candidate contains the complete IntelliJ IDEA **Community 2025.2.6.5** Linux distribution (build **IC-252.28539.166**), including its plugins and JetBrains Runtime (JBR), plus the sibling `style/baseline-java.xml`. It is not the earlier wrapper that mounted the vendor IDE. No vendor bytes or scanner reports are checked in. Neither distribution rights nor security clearance have been granted.
+**Do not build for adoption or publish.** The [official JetBrains strategy](../../../profiles/java.md#compatibility-spike-decisions-round-9)
+at main `6ae1e6d` supersedes this self-packaged candidate. Use the [official Qodana probe](../qodana/README.md)
+for the current experiment. The Dockerfile, policy controls and measurements below are retained as historical evidence.
+
+**Historical scope.** This `linux/amd64` candidate contains the complete IntelliJ IDEA **Community 2025.2.6.5** Linux distribution (build **IC-252.28539.166**), including its plugins and JetBrains Runtime (JBR), plus the sibling `style/baseline-java.xml`. It is not the earlier wrapper that mounted the vendor IDE. No vendor bytes or scanner reports are checked in. Neither distribution rights nor security clearance have been granted.
 
 ## Version choice and build inputs
 
@@ -105,7 +109,7 @@ See the [triage report](../security/README.md) for classifier inputs, observatio
 
 Keep original notices and produce an approved component/license/source inventory and attribution/source delivery plan for the actual released digest. If a component or term cannot be resolved, stop; fall back to fetching the verified upstream archive in CI without mirroring or choose another owner-approved distribution.
 
-## Proposed GHCR/update design (not implemented)
+## Historical GHCR/update design (superseded, not implemented)
 
 - Publish only after owner approval of license/source obligations, fresh complete SBOM/OSV and Trivy results, and individual CVE decisions (including unscored findings). Use `ghcr.io/<owner>/baseline-java25-formatter:<baseline-version>-idea.<vendor-version>`, no `latest`; link source/revision OCI metadata, and pin consumers to the verified `@sha256:…` manifest digest. Do not repoint a released version tag. One architecture initially; validate each future architecture's vendor archive, JBR and fixtures separately.
 - Daily unprivileged **Renovate** proposals: Docker base digest, Maven/npm and Actions pins where applicable, plus a custom IntelliJ manager proposing version, build, URL and independently verified upstream SHA-256 together. A distribution or terms change requires manual review. Do not generate default APT version pins or enable autonomous merge.

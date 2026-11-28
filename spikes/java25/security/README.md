@@ -5,7 +5,50 @@ release gate. The old Debian wrapper did **not** include IntelliJ, and the extra
 the complete native runtime. See the [round 9 decisions](../../../profiles/java.md#compatibility-spike-decisions-round-9)
 for policy. The complete image was scanned separately after the first actionable patch.
 
-## Follow-up: complete image with current APT packages
+## Official Qodana image follow-up
+
+Trivy **0.76.2** rescanned the exact unmodified `linux/amd64` [Qodana vendor image](../qodana/README.md), local
+config `sha256:0fc70bbdafc1328a61ad06766322bf2bfff5a2baad2db79df8dc7f1156a04714`, in **114.364 s**.
+The freshness commands found the vulnerability DB (2026-11-28 13:03:49 UTC) and Java DB
+(2026-11-28 00:57:53 UTC) still current; the scan did not fetch them again. `qodana/formatter.json` SHA-256:
+`5ab37e860cb889d2d793f2c5473429afcc2fca60d8723dcc414bc021adb4c3cd`.
+
+| Scope | Package records | Rows | CVSS ≥7 | Below 7 | Unscored |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Debian 13.7 | 135 | 567 | 185 | 339 | 43 |
+| JAR | 428 | 44 | 34 | 10 | 0 |
+| Go binaries | 98 | 55 | 34 | 20 | 1 |
+| **Total** | | **666** | **253** | **369** | **44** |
+
+Of the ≥7 rows, 115 have fix hints; 59 rows straddle the threshold across reported CVSS scores. The 44 unscored
+rows remain open; notably `golang.org/x/crypto` has the unscored `GO-2026-5932`. The earlier patched zstd finding
+**CVE-2026-124851** is detected in the vendor's `libzstd1`; request vendor evidence or a patched digest rather
+than applying a local image change. Compared with the historical self-package scan (749 / 237 / 48), the counts
+are not a remediation delta: OS, JAR and Go coverage differs from the prior OS, JAR and Node image. The intended
+controls (offline, no token, non-root, minimal mounts) do not clear findings. Trivy's diagnostic CycloneDX 1.7
+inventory lists 663 components and emitted CDDL/GPL SPDX-mapping warnings. Native/JBR completeness, OSV and
+license clearance remain open in [#9](https://github.com/rPraml/baseline/issues/9)/[#3](https://github.com/rPraml/baseline/issues/3).
+
+Use the `ref` pinned in the [Qodana reproduction](../qodana/README.md) and a disk-backed cache. After pull, on
+that exact local digest, a credential-free shell with no inherited `TRIVY_*` filter settings can reproduce the inventory:
+
+```bash
+set -euo pipefail
+cache="$HOME/.cache/baseline-spike"
+out="$cache/qodana"
+mkdir -p "$out/tmp"
+export TMPDIR="$out/tmp"
+trivy_local() { "$cache/trivy/trivy" --config /dev/null --cache-dir "$cache/trivy-cache" "$@"; }
+trivy_local image --download-db-only --timeout 4m
+trivy_local image --download-java-db-only --timeout 4m
+trivy_local image --image-src docker --ignorefile /dev/null --skip-db-update --skip-java-db-update \
+  --offline-scan --timeout 5m --scanners vuln --list-all-pkgs --format json --output "$out/formatter.json" "$ref"
+python3 -B spikes/java25/security/triage.py "$out/formatter.json" \
+  --expect-type debian --expect-type jar --expect-type gobinary --rows > "$out/triage.json"
+trivy_local convert --format cyclonedx --output "$out/formatter.cdx.json" "$out/formatter.json"
+```
+
+## Historical follow-up: self-packaged image with current APT packages
 
 Trivy 0.76.2 inventoried final local image `sha256:857ca40b41b3c66c5b5f11e41f4fe305b36198b7a95f491ee75140445a5d8acf`
 in **170.828 s**. The refresh commands found the vulnerability DB (2026-11-28 13:03:49 UTC) and Java DB
