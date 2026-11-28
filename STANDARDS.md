@@ -1,4 +1,4 @@
-# Engineering standards — draft 0.1
+# Baseline — Engineering standards — draft 0.1
 Policy proposal, not yet a released or validated configuration. Apply by technology and risk; document exceptions with owner, reason and expiry.
 Mandatory baseline: reproducible pinned build inputs, wrapper where applicable, automated tests, formatting and linting, secret scanning, dependency vulnerability scanning, dependency update automation, license review, SBOM for distributable software, least-privilege CI, pinned action SHAs, protected main and required checks where supported. No secrets in logs or repository. Review and human release approval. Prefer local checks independent of hosted services.
 Java default: Maven, Java 25 for new backend projects; Gradle for Android or justified exceptions. See profiles/java.md.

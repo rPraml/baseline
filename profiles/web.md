@@ -1,2 +1,2 @@
-# Web and container profile — draft
+# Baseline — Web and container profile — draft
 TypeScript strict, ESLint, Prettier, Vitest, Playwright and axe-core as applicable. Lighthouse CI for public sites, OpenAPI lint and compatibility for APIs. Docker: Hadolint, Trivy, pinned base image digests, non-root runtime where feasible. Native Java: native build and integration tests as appropriate. ShellCheck for shell, actionlint and zizmor for workflows, markdownlint and link checks for docs. Observability via Micrometer/OpenTelemetry where useful.
