@@ -8,17 +8,20 @@ JetBrains' [release feed](https://data.services.jetbrains.com/products/releases?
 
 JetBrains [explains](https://blog.jetbrains.com/idea/2025/12/intellij-idea-unified-distribution-plan/) that from 2025.3 the same installer contains free and subscription features. Free use is not a redistribution grant for the whole payload. Its [Toolbox terms](https://www.jetbrains.com/legal/docs/toolbox/license/) restrict distribution of Products and distinguish specifically authorized Redistributable Products with further conditions. No grant covering this particular unified Linux archive in GHCR was established. **This blocks the unified candidate**, including use of a private registry as a workaround. The known Community archive in `~/.cache/baseline-spike` was used instead; no full IDE download was needed. The [Community release feed](https://data.services.jetbrains.com/products/releases?code=IIC&type=release) associates the version with build `252.28539.166`; the [official SHA-256](https://download.jetbrains.com/idea/ideaIC-2025.2.6.5.tar.gz.sha256) matches `vendor.sha256`. The build verified the cached bytes and the extracted `build.txt`.
 
-`Dockerfile` pins the Debian Trixie slim OCI index (`sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0`; amd64 manifest `sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d`). `debian-packages.txt` pins the added Debian packages, including transitives; other packages come from the pinned base. The known formatter package set includes `libext2fs-dev` because the vendor launcher stack looks up unversioned `libe2p.so`; reducing that dependency set was not part of this validation. APT still uses signed live Debian repositories: removed versions can make the build fail rather than float to a new version. A retained, signed snapshot and a resolved package-inventory diff belong in release automation; byte-for-byte rebuilds were not established here.
+`Dockerfile` pins the Debian Trixie slim OCI index (`sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0`; amd64 manifest `sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d`). It refreshes signed official Debian package indexes (`APT::Update::Error-Mode=any` makes failed refreshes fatal), upgrades inherited packages with `apt-get --with-new-pkgs upgrade -y` (which does not remove installed packages), and installs named dependencies without individual version pins. `libext2fs-dev` is retained because the vendor launcher looks up unversioned `libe2p.so`. Repository changes may affect independent Docker rebuilds; the candidate's measured inventory is not a build lock. Build once and promote the same verified digest. This policy does not affect Java artifact reproducibility.
+
+The [owner-approved policy](../../../profiles/web.md#container-security-update-policy-owner-approved) permits `DL3008` only on the runtime APT instruction in `image/Dockerfile`, where installing current versions is deliberate. No global lint suppression, unrelated rule exception, or CVE waiver is used. Revisit the directive if that installation strategy or policy changes.
 
 From the repository root, with Docker BuildKit (the context must be `spikes/java25`, not `image/`):
 
-```sh
+```bash
+set -euo pipefail
 spike=spikes/java25
 cache=$HOME/.cache/baseline-spike
-image=baseline-java25-formatter:0.1.0-idea.2025.2.6.5
+image=baseline-java25-formatter:0.1.1-idea.2025.2.6.5
 mkdir -p "$cache/round9-archive"
 ln -f "$cache/ideaIC-2025.2.6.5.tar.gz" "$cache/round9-archive/"
-docker buildx build --platform linux/amd64 --load -t "$image" \
+docker buildx build --no-cache --platform linux/amd64 --load -t "$image" \
   --build-arg ARCHIVE_SOURCE=vendor_archive \
   --build-context vendor_archive="$cache/round9-archive" \
   -f "$spike/image/Dockerfile" "$spike"
@@ -28,31 +31,68 @@ bash "$spike/image/smoke.sh" "$image"
 
 Without the two archive-context options, the separate `download` stage fetches the same vendor URL with BuildKit `ADD --checksum` (not exercised with a full network download). Both paths feed the read-only archive into the `install` stage, which verifies `vendor.sha256` before extraction. The runtime gets exactly one unpacked IDE layer, not the tarball or download/build layers, and verifies `style.sha256` after copying the sibling XML. `check` (default) invokes the vendor formatter's dry run on `*.java` recursively under `/work`; `write` formats in place. The default UID/GID is `65534:65534`. Use a readable checkout for `check`; for `write` use the non-root checkout owner's UID/GID. See `smoke.sh` for an offline, read-only-root-filesystem invocation with writable temporary state. This is a formatting check, not a Java compiler, and does not replace the separate import and hard-margin checks in the Java spike; callers should scope `/work` to intended sources rather than the whole repository.
 
-## Local measurement and security evidence
+## Local evidence and reproduction
 
-Final local image ID: `sha256:65218d5345ce2013369b8e8c328bd22ccc871c07d0c21a7c4892c024198e92ba` (Docker config ID, not a GHCR manifest digest). Docker reports **3,742,638,128 bytes** (3.49 GiB) uncompressed, including one 3.63 GB IDE layer. The initial cached-archive build took **269.4 s**; fixing the JVM's `/nonexistent` home took **3.6 s** with cached layers. The final image rebuild with the security update and formatted launcher took **122.73 s**, using the same cached vendor archive. Runtime `dpkg-query` confirmed `libzstd1=1.5.7+dfsg-1+deb13u1`.
+The final `0.1.1` candidate is `linux/amd64`, local Docker config ID
+`sha256:857ca40b41b3c66c5b5f11e41f4fe305b36198b7a95f491ee75140445a5d8acf` (not a GHCR manifest digest).
+The uncached build took **149.080 s**, using the verified local archive and cached base blob; Docker reports
+**3,744,602,598 bytes** uncompressed. One preliminary uncached build was repeated after independent review
+identified the need to make a partial APT index refresh fatal. The final build refreshed the official repositories
+and reported zero packages left unupgraded. A network-disabled control failed the strict refresh with exit **100**.
 
-The cached vendor gzip is **1,212,795,755 bytes** (1.13 GiB). The pinned `amd64` Debian registry layer is **29,842,182 compressed bytes** (28.46 MiB). These are input sizes, not the candidate's GHCR pull size. The local Docker driver cannot export OCI directly. Estimate a completely cold pull from the actual layer tar streams, excluding small config and manifest blobs. Local gzip level 6 totaled **1,254,644,567 bytes (1.17 GiB)**, including **1,212,668,561 bytes** for the IDE layer. Use final OCI descriptor lengths before release. No registry transfer was made.
+The [installed package inventory](installed-packages.tsv) is the exact `dpkg-query` output for the final image,
+normalized and sorted with binary versions, source versions and architecture (108 installed packages, SHA-256
+`8e407a28e4975ac57d1ce213d0b118b2e71d2ddf1744f33c5d9f8833fa435f32`). The pinned base had 78 installed packages.
+The build added 30, removed none, and refreshed these inherited packages:
 
-```sh
-docker image save -o "$cache/r9-final-image.tar" "$image"
-python3 "$spike/image/measure_layers.py" "$cache/r9-final-image.tar"
+| Package | Pinned base | Final candidate |
+| --- | --- | --- |
+| `libzstd1` | `1.5.7+dfsg-1` | `1.5.7+dfsg-1+deb13u1` |
+| `login.defs`, `passwd` | `1:4.17.4-2` | `1:4.17.4-2+deb13u1` |
+
+Compared with the earlier individually pinned `0.1.0` candidate (which already had the zstd fix), the only
+inventory changes were the two `shadow` binaries. The inventory and SBOM are evidence, not inputs to APT.
+
+Final image smoke test by config ID: offline, non-root, read-only check of two canonical Java files **6.121 s**;
+misformatted Java 25 rejected with exit 1 in **5.966 s** without changing bytes; repair **6.193 s**; recheck
+**6.114 s**; second write (byte-identical) **5.930 s**. These are local timings, each with fresh IDE state.
+Hadolint 2.15.1, BuildKit `--check`, ShellCheck 0.10.0 and shfmt 3.8.0 passed against the final sources.
+Removing just the approved directive in a temporary lint control made Hadolint fail with `DL3008`.
+
+To regenerate the Debian inventory, run the following; use the same command on the pinned base for comparison:
+
+```bash
+set -euo pipefail
+export LC_ALL=C
+id=$(docker image inspect --format '{{.Id}}' "$image")
+{
+  printf 'package\tarchitecture\tversion\tsource_package\tsource_version\n'
+  docker run --rm --network=none --read-only --user 65534:65534 --cap-drop=ALL \
+    --security-opt=no-new-privileges --entrypoint dpkg-query "$id" -W \
+    '-f=${db:Status-Status}\t${Package}\t${Architecture}\t${Version}\t${source:Package}\t${source:Version}\n' \
+    | awk -F '\t' '$1 == "installed" {sub(/^[^\t]*\t/, ""); print}' | sort
+}
 ```
 
-On the final image the offline read-only smoke test accepted both canonical fixtures in **11.28 s** and rejected the deliberately misformatted Java 25 constructor in **11.42 s** (exit 1; no byte changes in check mode). Write restored the canonical Java 25 bytes in **8.61 s**; recheck passed in **6.07 s**, and a second write in **6.14 s** left both files byte-identical. Each invocation started with empty IDE state. These are local wall times, not CI measurements.
+The previous individually pinned `0.1.0` image's estimated cold pull was **1.17 GiB** (local gzip layer streams, not a registry transfer). The unchanged verified vendor gzip is **1,212,795,755 bytes**. The new build used the local archive, not a second network download. The local `measure_layers.py` helper can estimate gzip size from an uncompressed `docker image save` archive; actual OCI pull/hosted-runner benchmarks are tracked in [#12](https://github.com/rPraml/baseline/issues/12).
 
-Hadolint **2.15.1**, BuildKit `--check`, ShellCheck **0.10.0** and shfmt **3.8.0** passed without exemptions. This command inventories vulnerabilities across the full local image with no severity or fixability filter; it is not a passing security gate just because the inventory exits zero:
+Trivy inventory is not a passing security gate. This local reproduction asks Trivy to check for both DB updates, then scans with a frozen current snapshot, with no vulnerability/severity/fixability exemptions:
 
-```sh
-mkdir -p "$cache/round9-tmp"
-TMPDIR="$cache/round9-tmp" "$cache/trivy/trivy" --cache-dir "$cache/trivy-cache" image \
-  --input "$cache/r9-final-image.tar" --skip-db-update --skip-java-db-update --offline-scan --timeout 5m \
-  --scanners vuln --list-all-pkgs --format json --output "$cache/r9-final-formatter.json"
-"$cache/trivy/trivy" convert --format cyclonedx \
-  --output "$cache/r9-final-formatter.cdx.json" "$cache/r9-final-formatter.json"
+```bash
+set -euo pipefail
+out="$cache/followup-final"
+mkdir -p "$out/tmp"
+export TMPDIR="$out/tmp"
+trivy_local() { "$cache/trivy/trivy" --config /dev/null --cache-dir "$cache/trivy-cache" "$@"; }
+trivy_local image --download-db-only
+trivy_local image --download-java-db-only
+id=$(docker image inspect --format '{{.Id}}' "$image")
+trivy_local image --image-src docker --ignorefile /dev/null --skip-db-update --skip-java-db-update \
+  --offline-scan --timeout 5m --scanners vuln --list-all-pkgs --format json --output "$out/formatter.json" "$id"
+trivy_local convert --format cyclonedx --output "$out/formatter.cdx.json" "$out/formatter.json"
 ```
 
-Trivy **0.76.2**, cached vulnerability DB updated `2026-11-28T13:03:49Z`, Java index `2026-11-28T00:57:53Z`. See the [triage report](../security/README.md) for classification (751 rows, 237 at CVSS ≥7, 50 unscored) and remaining blockers. Trivy produced a CycloneDX 1.7 inventory with 727 component records and SPDX-mapping warnings for several CDDL/GPL and LGPL strings. OSV and the license allowlist were not validated. Offline discovery may miss shaded/unidentified components and bundled JBR, Chromium, native and JS libraries; the derived SBOM is diagnostic, not a verified complete release inventory. No CVE exception or gate relaxation is proposed.
+See the [triage report](../security/README.md) for classifier inputs, observations and remaining blockers. OSV and the license allowlist were not validated. Offline discovery may miss shaded/unidentified components and bundled JBR, Chromium, native and JS libraries; the derived SBOM is diagnostic, not a verified complete release inventory. No CVE exception or gate relaxation is proposed.
 
 ## License review — incomplete, blocking redistribution
 
@@ -68,5 +108,7 @@ Keep original notices and produce an approved component/license/source inventory
 ## Proposed GHCR/update design (not implemented)
 
 - Publish only after owner approval of license/source obligations, fresh complete SBOM/OSV and Trivy results, and individual CVE decisions (including unscored findings). Use `ghcr.io/<owner>/baseline-java25-formatter:<baseline-version>-idea.<vendor-version>`, no `latest`; link source/revision OCI metadata, and pin consumers to the verified `@sha256:…` manifest digest. Do not repoint a released version tag. One architecture initially; validate each future architecture's vendor archive, JBR and fixtures separately.
-- Periodic unprivileged update PRs: Dependabot (Docker digest and CI action SHAs where supported); a dedicated metadata check for the JetBrains feed and signed Debian package indices. Propose version, build, URL, independently checked vendor checksum and checksum lock changes together; attach package and SBOM diffs, size/timing deltas, license changes and security findings. A distribution/terms change is a manual hold, not a routine bump. Schedule both regular and urgent security refreshes; no auto-merge or silent gate changes.
+- Daily unprivileged **Renovate** proposals: Docker base digest, Maven/npm and Actions pins where applicable, plus a custom IntelliJ manager proposing version, build, URL and independently verified upstream SHA-256 together. A distribution or terms change requires manual review. Do not generate default APT version pins or enable autonomous merge.
+- Daily trusted **uncached rebuild**: refresh official APT indexes and upgrade inherited packages even when no source pins change. Record the installed package versions in the CycloneDX SBOM and attach package, SBOM, license, size and timing diffs; run formatter checks, lint, Trivy, OSV and applicable license gates. Notify on actionable findings and failed checks. A rebuild does not publish or silently advance a consumer.
+- Daily **published-digest rescan** (when a digest exists): scan the exact published digest against refreshed vulnerability data without rebuilding or retagging it. Report new/changed findings and scanner errors; rescan plus rebuild are complementary. No published digest exists for this spike. Production implementation belongs to [#9](https://github.com/rPraml/baseline/issues/9) and [#3](https://github.com/rPraml/baseline/issues/3).
 - In trusted CI, build once to an OCI artifact; smoke-test, lint, scan and review the exact candidate, including the final compressed manifest and per-layer sizes. Only a protected approved release job gets `packages: write` and signing/attestation permissions. Promote those same verified bytes without rebuilding; attach CycloneDX SBOM, provenance and Cosign signature to the digest. Never export intermediate IDE/cache layers to shared infrastructure without clearance. Cache verified final layers by digest where permitted; measure cold pulls and warm runs on the intended runner before adoption.

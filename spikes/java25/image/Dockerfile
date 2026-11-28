@@ -18,12 +18,17 @@ RUN --mount=type=bind,from=archive,source=/,target=/archive \
 
 FROM debian AS runtime
 LABEL org.opencontainers.image.title="Baseline Java 25 IntelliJ formatter" \
-      org.opencontainers.image.version="0.1.0-idea.2025.2.6.5" \
+      org.opencontainers.image.version="0.1.1-idea.2025.2.6.5" \
       org.opencontainers.image.vendor="Baseline" \
       org.opencontainers.image.description="Local candidate; complete JetBrains IntelliJ IDEA Community build IC-252.28539.166"
-COPY image/debian-packages.txt /usr/local/share/baseline/debian-packages.txt
-RUN apt-get update \
-    && xargs -r apt-get install -y --no-install-recommends < /usr/local/share/baseline/debian-packages.txt \
+# Owner-approved container update policy (profiles/web.md): refresh inherited
+# packages and install current official APT packages in this instruction only.
+# hadolint ignore=DL3008
+RUN apt-get -o APT::Update::Error-Mode=any update \
+    && apt-get --with-new-pkgs upgrade -y \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates fontconfig fonts-dejavu-core libext2fs-dev libfreetype6 \
+        libxext6 libxi6 libxrender1 libxtst6 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=install /opt/idea/ /opt/idea/
 COPY style/baseline-java.xml image/style.sha256 /usr/local/share/baseline/

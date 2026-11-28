@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-image=${1:-baseline-java25-formatter:0.1.0-idea.2025.2.6.5}
+image=${1:-baseline-java25-formatter:0.1.1-idea.2025.2.6.5}
 spike=$(cd -- "$(dirname -- "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT

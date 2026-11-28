@@ -1,16 +1,14 @@
 # Maven 4 / Java 25 compatibility spike
 
 Evidence for [issue #1](https://github.com/rPraml/baseline/issues/1), not a reusable parent, release or Baseline gate.
-The [round 9 decisions](../../profiles/java.md#compatibility-spike-decisions-round-9) are the basis for this update.
-The targeted Lombok lint exception is validated for the fixture; the full images and release path are **not cleared for rollout**.
-No other lint category, threshold, workflow, consumer or persistent infrastructure was changed.
+The [round 9 decisions](../../profiles/java.md#compatibility-spike-decisions-round-9) and the [revised container policy](../../profiles/web.md#container-security-update-policy-owner-approved) at main `895bd9a` are the basis for this update. The targeted Lombok lint exception is validated for the fixture; the full images and release path are **not cleared for rollout**. The container follow-up changes only the complete candidate and uses the owner-authorized, instruction-scoped `DL3008` directive. No other gate, workflow, consumer or infrastructure was changed.
 
 | Round 9 workstream | Result |
 | --- | --- |
 | Lombok 1.18.48 / JDK 25 | `-Xlint:all,-processing` with `-Werror`; positive build and negative compiler/processor controls. |
 | [Maven Central](central/README.md) | Documented Portal bundle/API with `USER_MANAGED`; real Maven 4 artifacts, exact-byte checks and local mock upload only. No live validation or publication. |
-| [Complete formatter image](image/README.md) | Versioned `linux/amd64` candidate with fixed Debian package versions, vendor and style checksums, offline smoke tests and a GHCR update proposal. Redistribution and release remain blocked. |
-| [Security triage](security/README.md) | Separate scored, unscored and fix-available findings. No automatic allowance or individual exception granted. |
+| [Complete formatter image](image/README.md) | Versioned `linux/amd64` candidate with pinned base digest and vendor/style checksums, current official APT packages including inherited upgrades, an exact installed inventory, offline smoke tests and a GHCR update proposal. Redistribution and release remain blocked. |
+| [Security triage](security/README.md) | Final `0.1.1` rescan: 749 rows, 237 at CVSS ≥7, 48 unscored. The `shadow` refresh removed two unscored rows; the zstd fix remains. No security exception granted. |
 | [Changed-code coverage](coverage/README.md) | JaCoCo + Git diff: 100% passed; 50% failed despite the overall coverage gate passing. Does not replace security-critical coverage ≥95%. |
 | SonarQube Community Build | Main only after merge and nightly. Not run on PRs; absence is not approval. |
 
@@ -98,7 +96,7 @@ not validated. No Maven `deploy`, Central write endpoint, real deployable signat
 
 ## Formatter and style results (mounted-archive baseline)
 
-The full image and its separate results are in the [round 9 image report](image/README.md). The tests below
+The full image and the uncached follow-up results are in the [image report](image/README.md). The tests below
 characterize the previous mounted-archive wrapper using the identical formatter build and XML.
 
 Pinned IntelliJ IDEA **Community Edition 2025.2.6.5**, build **IC-252.28539.166**, uses its bundled JBR
@@ -135,8 +133,9 @@ Community or later distributions separately; no slim repackaging is justified by
 
 The Debian base and the Sonar image are pinned by digest. Debian packages resolve from the configured repositories
 at build time, so this is **not** a bit-reproducible container build. Hadolint **2.15.1** exits nonzero with
-`DL3008` for those unpinned packages. A pinned package/snapshot strategy with security updates is needed before
-rollout; no lint rule was disabled. The probe host built the wrapper in **15.68 s**
+`DL3008` for those unpinned packages. This is historical evidence for the mounted wrapper, not the current full
+candidate. The owner-approved scoped directive and inherited package refresh apply only to the full candidate.
+The probe host built the wrapper in **15.68 s**
 with the base already present. The IDEA tarball was **1,212,795,755 bytes** (~3.4 GiB extracted); the first transfer
 was about **93 s**, followed by about **63 s** for checksum verification and extraction (filesystem timestamps, not
 independent stopwatch samples). No such provisioning time is in the formatter runtime measurements.
@@ -228,14 +227,15 @@ change with Gitleaks (Debian package 8.16.0) found no leaks. No failed assertion
 
 ## Adoption decisions
 
-- Validate the narrow compiler exception in real parent configurations (including Spring Boot, multi-module and
-  applicable integration/native cases), and recheck the final Maven version. A live signed staging trial needs
-  separate owner authorization after all release gates, namespace and artifact provenance are verified.
-- Resolve redistribution obligations, scanner coverage, security fixes and freshness of all image inputs before GHCR.
-  The complete image and update/promotion design are candidates, not installed enforcement.
-- Implement trusted report/commit binding and multi-module coverage, and define the separate ≥95% security-critical
-  coverage scope. Public repo Actions were enabled at initial inspection, but `main` reported unprotected;
-  verify plan capabilities and protections before installing trusted checks or Main/nightly analysis.
+| Follow-up | Work deliberately left out of the spike |
+| --- | --- |
+| [#2 – Maven parents](https://github.com/rPraml/baseline/issues/2) | Define `@NullMarked` scope beyond the sample class; verify additional annotation processors (including generated APIs and processor-failure controls) with the narrow lint exception and `-Werror`. Validate real Spring Boot, multi-module and applicable integration/native configurations. |
+| [#9 – formatter clearance](https://github.com/rPraml/baseline/issues/9) and [#3 – CI/security](https://github.com/rPraml/baseline/issues/3) | Clear redistribution and remaining vulnerabilities, cover JBR/native dependencies, complete SBOM/OSV/license checks, and implement daily Renovate proposals, uncached package refresh rebuilds and published-digest rescans. No production workflows installed here. |
+| [#10 – trusted coverage](https://github.com/rPraml/baseline/issues/10) | Treat `N/A` separately from `PASS` (including inlined constants), bind reports to the trusted build SHA, validate multi-module ≥90% coverage, and separately enforce ≥95% security-critical line coverage. |
+| [#11 – Central](https://github.com/rPraml/baseline/issues/11) | Verify namespace, signatures, metadata, Maven 4 parent semantics and exact artifact provenance; any live `USER_MANAGED` validation needs separate owner authorization. |
+| [#12 – protection and benchmarking](https://github.com/rPraml/baseline/issues/12) | Configure owner-approved branch protection and trusted checks; benchmark hosted cold/warm provisioning and representative builds. At initial inspection `main` reported unprotected; no protection or Sonar scheduling changes were made here. |
+
+
 - Required security, licensing, coverage and applicable architecture checks outside this experiment are **not validated**.
   No silent skips, threshold reductions, CI/protection changes, publishing or consumer changes. Independent review and
   human approval are still required before merge. The round 9 independent AI review led to disabling host Maven startup

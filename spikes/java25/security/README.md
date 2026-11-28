@@ -5,7 +5,33 @@ release gate. The old Debian wrapper did **not** include IntelliJ, and the extra
 the complete native runtime. See the [round 9 decisions](../../../profiles/java.md#compatibility-spike-decisions-round-9)
 for policy. The complete image was scanned separately after the first actionable patch.
 
-## Round 9 complete image and patch
+## Follow-up: complete image with current APT packages
+
+Trivy 0.76.2 inventoried final local image `sha256:857ca40b41b3c66c5b5f11e41f4fe305b36198b7a95f491ee75140445a5d8acf`
+in **170.828 s**. The refresh commands found the vulnerability DB (2026-11-28 13:03:49 UTC) and Java DB
+(2026-11-28 00:57:53 UTC) still current, so the paired comparison uses the same snapshot as the previous full
+image. `followup-final/formatter.json` SHA-256 is
+`b003f4c8a174fab7bceae72ae65aecd637d1b925575fc50c4119f081aea4ce77`.
+The 108 Debian records matched the [exact dpkg inventory](../image/installed-packages.tsv) after reconstructing
+Trivy's split epoch, version and revision fields. This is OS inventory agreement, not complete component coverage.
+
+| Scan of final `0.1.1` | Rows | CVSS ≥7 | Below 7 | Unscored |
+| --- | ---: | ---: | ---: | ---: |
+| Debian | 622 | 150 | 430 | 42 |
+| JAR | 108 | 77 | 31 | 0 |
+| Node | 19 | 10 | 3 | 6 |
+| **Total** | **749** | **237** | **464** | **48** |
+
+The `shadow` security update removed the two prior unscored **CVE-2026-135901** rows for `login.defs` and `passwd`.
+Six other `shadow` rows still exist at the new installed version; the version-sensitive diff reports eight removed
+and six added keys, **not** six new advisory/package/path associations. `libzstd1` remained at the patched version
+and CVE-2026-124851 was not reintroduced. The **237** ≥7 rows are unchanged (87 with fix hints), 72 rows still
+straddle the threshold by score source/version, and the 48 unscored rows still require assessment. No waivers.
+The diagnostic CycloneDX 1.7 inventory has 727 component records and SPDX license mapping warnings for CDDL/GPL and
+LGPL strings. Complete native/JBR coverage, OSV, redistribution and license clearance remain blocked in
+[#9](https://github.com/rPraml/baseline/issues/9) and [#3](https://github.com/rPraml/baseline/issues/3).
+
+## Historical round 9 complete image and patch
 
 Trivy 0.76.2 scanned the exported image with the same frozen vulnerability/Java DB snapshots as the prior inventory.
 The report `r9-final-formatter.json` (SHA-256 `0775d2c46bb059f09702603db0dbef8c3c506e40e878066fbc339d24bc15c3ca`)
