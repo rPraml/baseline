@@ -29,3 +29,12 @@
 14. OpenRewrite on demand for migrations.
 15. SonarQube central analysis, self-hosted Community Build initially; owner-controlled off/advisory/required modes.
 Validate Maven 4, JDK 25, selected formatter, Lombok, Error Prone, NullAway, PIT and SonarQube together. Pin wrapper distribution and build plugin versions. Proposed generic and Spring Boot parents; validate BOM import and equivalent Boot build defaults without imposing application dependency versions.
+
+## Java code style (round 8)
+- Four-space indentation, eight-space continuation indentation, 140-character right margin.
+- Always use braces for if, for and while; methods are always multiline, including trivial methods.
+- When wrapping method parameters, use one parameter per line; when wrapping method chains, put each chained call on its own line.
+- Alphabetical imports, static imports in a separate final group; no wildcard imports, including static imports.
+- Reformat existing line breaks according to canonical rules rather than preserving them.
+- Formatter exceptions require documented justification.
+- Use pinned IntelliJ version defaults for remaining settings. Verify actual formatter output with fixtures; enforce rules not reliably handled by formatter using minimal Checkstyle where feasible.
