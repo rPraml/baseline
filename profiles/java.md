@@ -3,7 +3,7 @@
 1. Maven 4 after compatibility validation; Maven is backend default, Gradle allowed for Android or justified exceptions.
 2. Java 25 exclusively.
 3. Publish Maven artifacts to Maven Central.
-4. Formatter selection pending analysis of the owner's existing IntelliJ configuration; choose one canonical formatter.
+4. IntelliJ IDEA is the canonical Java formatter, using a versioned Baseline code-style XML.
 5. Four spaces.
 6. Maximum 140 characters per line.
 7. JSpecify and NullAway after compatibility validation.
@@ -13,7 +13,7 @@
 11. Aim for and verify byte-identical artifacts under defined build inputs.
 12. Versioned Baseline releases with automated update PRs.
 ## Static analysis (round 2)
-1. Formatting violations fail the applicable gate; prefer Spotless if compatible with the selected formatter.
+1. IntelliJ formatting violations fail the applicable gate. Eclipse JDT and Spotless are not used for Java formatting. Use pinned IntelliJ CLI or Docker; initially Docker in CI. Validate Java 25 support, idempotence, failure detection and runtime. Optimize distribution only if measurements justify it.
 2. Checkstyle limited to necessary non-overlapping conventions.
 3. SpotBugs and Find Security Bugs removed.
 4. Error Prone mandatory after compatibility validation.
