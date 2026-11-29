@@ -17,10 +17,57 @@ PIT with JUnit 6.1.3 and the correctly enabled plugin profile still fails the na
 (11.05 s); no newer stable PIT/plugin exists. The initial delegated missing-plugin result was an invocation error,
 not a JUnit incompatibility. Configured Python regression: 69 tests passed (7.76 s).
 
-Native build/runtime and hosted full security/license/reproducibility repeats are pending for this continuation;
-no unsupported result is credited. The fixture-only native diagnostic has no skip flags, attempts named native input
-and the documented classpath pipeline separately, runs any resulting executable, and rejects unnamed execution as
-JPMS compliance. Ebean #14 is coordinated separately with no sibling/consumer changes. #9/#12 remain active.
+### Current-release hosted and coordination evidence
+
+[Hosted run 46280864815](https://github.com/rPraml/baseline/actions/runs/46280864815) tested Boot 4.2.0,
+JUnit 6.1.3, GraalVM CE **25.6.5.1+2.1 / Java 25.0.5.1** and Native Build Tools **1.1.20**:
+
+| Control | Actual result |
+| --- | --- |
+| Ordinary / reproducible reactor | 58.03 s ordinary; 45.06 / 43.89 s explicit-timestamp clean builds (second offline), five JARs identical; eight tests, no skips |
+| Original positive/negative gates | Installed generic/Boot consumers, modular multi-module, lint, Error Prone, NullAway, processor, Checkstyle, coverage and no-tests controls all behaved as intended |
+| Named JVM / packaged Boot / encapsulation | Passed in 21.62 s; executable fat JAR remains explicitly unnamed |
+| Boot 4.2 AOT / named AOT startup | Generation passed in 11.70 s; named startup failed with generated Spring split-package `ResolutionException` |
+| Current PIT / JUnit 6.1.3 | Same named assertions fail before mutation; weak-test negative still rejected by unchanged 75% gate |
+| Named Boot native input | Ordinary named verify passed (11.51 s), AOT generation passed (4.09 s); actual `native-image --module-path --module` failed on split framework packages in 0.51 s; no named executable produced |
+| Standard Boot native executable | Ordinary verify passed (11.10 s); Native Build Tools build succeeded in 144.05 s, image generation 2m16s; executable **ran successfully** in 0.02 s, starting/closing the real context; invalid banner-mode configuration failed in 0.01 s with the intended diagnostic |
+| Native identity | Executable printed **`BASELINE_MODULE=null`**. The diagnostic remains failing for JPMS, not a passing exception. No native-runtime success is misrepresented as named-module success. |
+| Isolated named native control | Current GraalVM built and executed the dependency-free explicit module successfully; this still does not certify Boot's AOT integration |
+| Security / license | Initial CI correctly blocked new Logback 1.6.6 ambiguous flat license metadata. Exact JAR SHA-256 and immutable upstream OR license headers were verified; evidence entries added for the globally approved EPL-2.0 alternative, **no waiver or allowlist change**. Local regenerated inventory (52 dependencies/eight modules, 58 listed components), 51 external licenses and OSV listed scope then passed. Hosted evidence repeat pending. |
+| Python / formatter / secrets | First hosted run passed 69 script + 17 coverage tests, official formatter compatibility and Gitleaks. Final local configured run after new license-data negative: **70 script tests (5.70 s) + 17 coverage tests (1.25 s)** passed. |
+
+Current Boot 4.2 qualified-open ablation was also repeated: with `opens ... to spring.beans`, startup passed (1.15 s);
+without it, BeanUtils failed with `IllegalAccessException` (1.09 s). No broader opens were introduced.
+The fixture-only native diagnostic has **no skip flags**, runs ordinary verify before separate AOT/native goals, runs
+any produced executable and its invalid-configuration negative, and rejects unnamed execution as JPMS compliance.
+Native binaries have not been certified reproducible across clean builds/platforms; release/native clearance remains open.
+
+For **#14**, a scratch copy of the clean Ebean spike at `cbf6dafca8b2177dd1419180c5932dd64f81dc14` changed only its
+Boot property from 4.0.2 to 4.2.0. Standard `clean verify` passed **six JVM tests**, zero failures/errors/skips:
+three SQLite and three PostgreSQL 17.6 Testcontainers integration tests; Maven 26.524 s / wall 28.310 s.
+The resolved Framework was 7.1.0 and runtime Boot 4.2.0. Ebean ORM/enhancer/query beans remained 17.2.0.
+This standalone spike retains its own older compiler/test-plugin/JUnit aggregate pins, has no descriptor and does not
+inherit full Baseline gates. It establishes only those JVM scenarios—not current Ebean named/native compatibility,
+migration/native matrix completion or adoption clearance. Its worktree and all consumer repositories remain unchanged.
+Coordination findings were posted to #14; Phase 2 still needs the named/enhancement/native matrix.
+
+### Continuation review, accounting and limits
+
+Five bounded Luna tasks/reviews used `openai-codex/gpt-6-luna`: migration/source review 74 s, PIT investigation 164 s,
+native-profile investigation 185 s, independent regression review 40 s, Ebean coordination 82 s (first three overlapped).
+Their reported combined catalog estimate was **$0.03630110**. Primary remains `openai-codex/gpt-6.1-sol`, high reasoning,
+in this continuing session/worktree. At 16:01 UTC (~24 minutes into steering), recorded steering-only primary usage was
+82,873 input / 42,644 output / 9,570,944 cached-input tokens, estimated **$2.27717500**; combined snapshot **$2.31347610**,
+excluding later reporting turns. Provider billing and exact shared-primary issue allocation are unavailable.
+
+Repairs stayed bounded: the delegated PIT invocation omitted the configured profile and was corrected before drawing a
+compatibility conclusion; one scratch Ebean empty-settings error was corrected. Native profile config was checked against
+actual upstream plugin parameters before use. Current GraalVM's official action release selector worked; no custom installer,
+source relocation or reflection workaround was adopted. Local full `/tmp` did not justify cleanup of unrelated files;
+actual native tests ran on fresh hosted runners. The first CI license failure received hash-bound factual license evidence,
+not a gate waiver. Independent review ran 69 configured tests; its concern about negative diagnostic wording was resolved
+by the **actual native invalid-configuration output**, retaining the strict marker rather than accepting any nonzero exit.
+Primary reviewed upstream license terms and actual hashes; human review remains mandatory. #9/#12 and all gates remain active.
 
 The records below describe the earlier implementation and must not be read as current-version certification.
 

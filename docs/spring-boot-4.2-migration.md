@@ -65,8 +65,10 @@ dependencies they reject stale Boot archives, so an old 4.0 JAR cannot masquerad
   the two named-production-module assertions before mutation (11.05 s). The first delegated attempt omitted
   `-Pbaseline-pitest`, so its missing-plugin diagnostic was **not** valid compatibility evidence. It was corrected,
   not treated as a new JUnit incompatibility. No tests/assertions were removed.
-- Native probes and hosted security/license/reproducibility results are recorded in the coordinated implementation
-  report. Until the executable has actually run, no native success is claimed.
+- Current hosted Native Build Tools 1.1.20 / GraalVM CE 25.6.5.1 built the actual Boot 4.2 classpath executable
+  (144.05 s including AOT/tool overhead), then **ran it successfully** and rejected an invalid-configuration negative.
+  It reported `BASELINE_MODULE=null`, so the probe correctly remains failing for JPMS. A separate actual named native
+  compilation failed on the same generated split framework packages. See [the full evidence](implementation-report-17-20.md).
 
 ## Native and Ebean scope
 
@@ -79,7 +81,9 @@ attempts native compilation. `--mode named` supplies the actual module path; `--
 Boot pipeline. Both run any produced executable and an invalid-configuration negative. An executable reporting an unnamed
 module leaves the probe **failing**—it is not a JPMS exception or passing compliance gate. Build/runtime logs are retained.
 
-Issue **#14** uses Ebean ORM 17.2.0, not “Ebean 14”. Its separate Boot 4.0.2/native evidence is historical and does not
-establish 4.2 support. Coordinate the same 4.2/7.1/JUnit/native-tool versions for its DataSource, rollback, relationships,
+Issue **#14** uses Ebean ORM 17.2.0, not “Ebean 14”. A clean scratch copy of its standalone spike, changing only
+Boot to 4.2.0, passed **three SQLite and three PostgreSQL Testcontainers JVM tests** (28.31 s wall), resolving Framework
+7.1.0. Its own compiler/test-plugin/JUnit aggregate pins were not silently upgraded, it is not a Baseline-parent/JPMS
+fixture, and its separate Boot 4.0.2 native evidence does not establish 4.2 **native** support. Coordinate the same 4.2/7.1/JUnit/native-tool versions for its DataSource, rollback, relationships,
 enhancement, typed query and migration/native matrix. The sibling worktree remains untouched; no classpath result or
 standalone Boot success is automatically credited to Ebean. #9/#12 and all quality/security gates remain active.
