@@ -1,0 +1,13 @@
+package dev.praml.negative;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class CoverageTargetTest {
+
+    @Test
+    void positiveInput() {
+        assertEquals(1, new CoverageTarget().classify(1));
+    }
+}

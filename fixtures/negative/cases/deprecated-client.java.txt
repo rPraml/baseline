@@ -1,0 +1,8 @@
+package dev.praml.negative;
+
+public class DeprecatedClient {
+
+    public void callOldApi() {
+        Broken.oldApi();
+    }
+}

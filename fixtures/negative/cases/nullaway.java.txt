@@ -1,0 +1,12 @@
+package dev.praml.negative;
+
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+@NullMarked
+public class Broken {
+
+    public String value(@Nullable String input) {
+        return input;
+    }
+}

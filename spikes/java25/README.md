@@ -11,7 +11,7 @@ was changed.
 | --- | --- |
 | Lombok 1.18.48 / JDK 25 | `-Xlint:all,-processing` with `-Werror`; positive build and negative compiler/processor controls. |
 | [Maven Central](central/README.md) | Documented Portal bundle/API with `USER_MANAGED`; real Maven 4 artifacts, exact-byte checks and local mock upload only. No live validation or publication. |
-| [Official formatter image](qodana/README.md) | Qodana JVM Community `2026.3` amd64 with the shipped IntelliJ formatter: offline check/write, Java 25, XML and byte-idempotence passed. No Dockerfile; confirm vendor support and license scope for standalone use before adoption. |
+| [Official formatter image](qodana/README.md) | Owner-selected Qodana JVM Community `2026.3` amd64 with the shipped IntelliJ formatter: offline Java/XML check/write and idempotence passed. No Dockerfile; standalone support/license are not independently confirmed and security clearance remains #9. |
 | [Security triage](security/README.md) | Official-image scan: 666 rows, 253 at CVSS ≥7, 44 unscored. Not cleared; no exception. Earlier self-package scans are historical comparisons only. |
 | [Changed-code coverage](coverage/README.md) | JaCoCo + Git diff: 100% passed; 50% failed despite the overall coverage gate passing. Does not replace security-critical coverage ≥95%. |
 | SonarQube Community Build | Main only after merge and nightly. Not run on PRs; absence is not approval. |
@@ -105,7 +105,7 @@ not validated. No Maven `deploy`, Central write endpoint, real deployable signat
 
 The current official-image results are in the [Qodana report](qodana/README.md). The tests below characterize the
 previous mounted-archive wrapper and the [superseded full image](image/README.md) using the older Community build
-and the same XML.
+and the original Java scheme; the shared scheme now additionally contains XML formatting settings.
 
 Pinned IntelliJ IDEA **Community Edition 2025.2.6.5**, build **IC-252.28539.166**, uses its bundled JBR
 **21.0.9+10-b1038.91** to run the CLI; that is not the project compiler. The candidate

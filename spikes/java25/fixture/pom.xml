@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <groupId>dev.praml.spike</groupId>
@@ -116,7 +117,9 @@
                 <executions>
                     <execution>
                         <phase>validate</phase>
-                        <goals><goal>check</goal></goals>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
                     </execution>
                 </executions>
             </plugin>
@@ -126,18 +129,29 @@
                 <version>0.8.16</version>
                 <executions>
                     <execution>
-                        <goals><goal>prepare-agent</goal></goals>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
                     </execution>
                     <execution>
                         <id>report-and-check</id>
-                        <goals><goal>report</goal><goal>check</goal></goals>
+                        <goals>
+                            <goal>report</goal>
+                            <goal>check</goal>
+                        </goals>
                         <configuration>
                             <rules>
                                 <rule>
                                     <element>BUNDLE</element>
                                     <limits>
-                                        <limit><counter>LINE</counter><minimum>0.80</minimum></limit>
-                                        <limit><counter>BRANCH</counter><minimum>0.80</minimum></limit>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <minimum>0.80</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <minimum>0.80</minimum>
+                                        </limit>
                                     </limits>
                                 </rule>
                             </rules>
@@ -159,7 +173,10 @@
                 <configuration>
                     <mutationThreshold>75</mutationThreshold>
                     <failWhenNoMutations>true</failWhenNoMutations>
-                    <outputFormats><param>XML</param><param>HTML</param></outputFormats>
+                    <outputFormats>
+                        <param>XML</param>
+                        <param>HTML</param>
+                    </outputFormats>
                 </configuration>
             </plugin>
         </plugins>

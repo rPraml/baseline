@@ -1,0 +1,8 @@
+package dev.praml.negative;
+
+public class Broken {
+
+    @Deprecated
+    public static void oldApi() {
+    }
+}

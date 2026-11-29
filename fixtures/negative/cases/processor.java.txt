@@ -1,0 +1,9 @@
+package dev.praml.negative;
+
+@Deprecated
+public class Broken {
+
+    public int value() {
+        return 1;
+    }
+}

@@ -46,11 +46,12 @@ python3 -B "$spike/qodana_probe.py" "$out/results" \
   --maven-home "$cache/apache-maven-4.0.0-rc-7" --baseline-build "$build_output"
 ```
 
-For just the bundled formatter, use `spikes/java25/qodana/format check <source-dir>` or `write <source-dir>`.
-Use a trusted, explicitly scoped Java tree or scratch copy, not the whole repository; write changes files in place.
-The probe uses copies and the same [formatting/Checkstyle matrix](../style_probe.py) as the prior experiment, with the
-unchanged [Baseline scheme](../style/baseline-java.xml). Checkstyle runs offline from a scratch copy of the Maven
-cache, not from the container. IntelliJ can overlay the XML with project-local settings such as `.editorconfig`;
+For the bundled formatter, use `spikes/java25/qodana/format check <source-dir>` or `write <source-dir>`. It
+recursively handles both `*.java` and `*.xml`; check uses a read-only source mount and write changes files in place.
+Use a trusted, explicitly scoped tree or scratch copy: the recursive formatter does **not** exclude `target/`, `.git/`
+or other generated files. It rejects trees without Java or XML files. The probe uses the same
+[formatting/Checkstyle matrix](../style_probe.py) as the prior experiment; the [Baseline scheme](../style/baseline-java.xml)
+now also specifies XML formatting. Checkstyle runs offline from a scratch copy of the Maven cache, not the container. IntelliJ can overlay the XML with project-local settings such as `.editorconfig`;
 consumer layout and trusted scope are not validated here.
 
 Runtime uses `--pull=never`, `--network none`, explicit empty `QODANA_TOKEN`, a non-root host UID/GID, read-only root
@@ -62,7 +63,7 @@ allowed the unchanged image to run. No account, token, Cloud connection or host 
 
 ## Results and wall-clock timings
 
-- The unchanged XML accepted all six canonical Java fixtures (including the Java 25 flexible constructor body,
+- The original Java code-style scheme accepted all six canonical Java fixtures (including the Java 25 flexible constructor body,
   JEP 513). Empty input and an unsafe newline-ending mount path were rejected with exit 2; the latter did not
   touch an existing sibling path. This is a formatting and parsing fixture, not an exhaustive Java 25 grammar
   test or a Qodana inspection/compilation test.
@@ -93,6 +94,28 @@ ShellCheck 0.10.0 and shfmt 3.8.0 passed. Independent review added the rejected-
 Do not adopt or set a required gate until supported use and license scope, security, and CI scope/protection are
 resolved. If the checked entrypoint is unsupported or rights cannot be confirmed, return to the owner for an
 alternative official distribution decision; do not revive the self-packaged image.
+
+## XML formatting follow-up
+
+The shared scheme uses four-space XML indentation, eight-space continuations, aligned/wrapped attributes, and no
+intentional XML text wrapping. XML has a 10,000-column formatter margin rather than Java's 140: with the default
+margin the IDE inserted a line break into the significant text of a Maven compiler `<arg>` even with text wrapping
+disabled. This large XML margin favors value preservation; it is not a guarantee for arbitrarily long or mixed-content
+XML. An explicit mixed-content control (`<p>one <b>two</b> three</p>`) acquired a newline inside the `p` text,
+and a text value containing repeated spaces was collapsed. Such files need a separate semantic review or must not be
+passed to the formatter; this wrapper cannot guarantee their preservation. Review semantic whitespace and values,
+especially Maven arguments, XML text and CDATA. The CLI is a formatter, not an XML validator or a semantic equivalence
+checker; check the repository scope and XML semantics separately. The added XML settings do not change the existing Java settings.
+
+The repeatable `qodana_probe.py` matrix includes a malformed-format XML control with a long text value, attributes,
+a comment, and nested elements. Check exited 1 without writing; write then check passed; a second write was
+byte-identical, and the long text, comment, attributes and structure matched. A mixed Java/XML directory also failed
+check without modifying either file, was repaired in one write, and was byte-identical on a second write. Java
+positive/negative, repair, idempotence and complementary Checkstyle tests were rerun with the same scheme. For the repository cleanup,
+20 tracked XML files were formatted in an isolated tree; a DOM comparison of the 19 non-scheme files against
+pre-cleanup Git confirmed element order, attributes, leaf values, nonblank text, comments, doctype and processing
+instructions. The 20th, the scheme, intentionally gained XML options. All 20 passed check, and a second write left
+their bytes unchanged. This is fixture evidence, not a guarantee for arbitrary future XML.
 
 ## Usage terms and clearance
 
