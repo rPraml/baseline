@@ -18,4 +18,4 @@
 17. Synthetic or demonstrably anonymized test data only.
 18. Surefire unit tests, Failsafe integration tests.
 19. For projects claiming native support, test the actual executable runtime and negative cases before release; classpath AOT/native pipelines are permitted.
-Define measurement scope, security-critical classification and changed-code measurement before enforcement. Retain >=80% line/branch, >=90% changed-code and >=95% security-critical coverage, plus >=75% mutation score with meaningful business tests. Do not game coverage, delete tests or broadly exclude code. #12 trusted enforcement remains required.
+Define measurement scope, security-critical classification and changed-code measurement before enforcement. Retain >=80% line/branch, >=90% changed-code and >=95% security-critical coverage, plus >=75% mutation score with meaningful business tests. Do not game coverage, delete tests or broadly exclude code. #12 required Actions checks, independent AI review and explicit owner verification of actual gate evidence remain required for Baseline. A green check alone does not prove that a PR left its producer or policy intact.

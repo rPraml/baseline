@@ -31,5 +31,6 @@ unresolved requirements.
   owner approval.
 - Do not commit credentials, generated outputs, downloaded vendor images or private test data.
 - IntelliJ code style remains the Java formatting standard; formatter CI is optional. Do not execute uncleared Qodana in required CI. Checkstyle and compiler checks remain applicable; #9 is a separate follow-up, not a 1.0 release blocker.
-- Open a PR referencing the issue. Do not merge, release, publish or modify consumer repositories without explicit
-  authorization.
+- Open a PR referencing the issue and obtain independent fresh-context AI review of its final head. The sole owner
+  explicitly reviews and merges. Agents contribute from forks using their own credentials, not upstream owner access.
+  Do not release, publish or modify consumers without explicit owner authorization.

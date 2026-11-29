@@ -1,7 +1,11 @@
 """Negative controls for consumer model and Central bundle preflight."""
 from io import BytesIO
+import os
 from pathlib import Path
+import re
+import subprocess
 import tempfile
+from textwrap import dedent
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -51,6 +55,38 @@ class CentralReleaseTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, message):
                         release.verify_bundle(bundle, hashes, 'A' * 40)
             gpg.assert_not_called()
+
+    def test_release_credentials_are_declared_only_in_their_dispatch_jobs(self):
+        workflows = release.ROOT / '.github/workflows'
+        workflow = (workflows / 'central-release.yml').read_text()
+        self.assertIn('\non:\n  workflow_dispatch:\n', workflow)
+        self.assertNotIn('pull_request', workflow)
+        secret_ref = r'\$\{\{ secrets\.([A-Z_]+) \}\}'
+        before_sign, signing = workflow.split('\n  sign:\n')
+        signing, staging = signing.split('\n  upload:\n')
+        self.assertEqual(re.findall(secret_ref, before_sign), [])
+        self.assertIn('environment: release-signing', signing)
+        self.assertIn('environment: central-staging', staging)
+        self.assertEqual(re.findall(secret_ref, signing), ['GPG_PRIVATE_KEY', 'GPG_PASSPHRASE'])
+        self.assertEqual(re.findall(secret_ref, staging), ['CENTRAL_USERNAME', 'CENTRAL_PASSWORD'])
+        self.assertIn('needs: sign', staging)
+        for other in ('pr-validation.yml', 'maven-candidate.yml', 'nightly-candidate.yml'):
+            used = re.findall(secret_ref, (workflows / other).read_text())
+            self.assertTrue(set(used).isdisjoint(re.findall(secret_ref, workflow)), other)
+
+    def test_signing_aborts_if_private_keyring_creation_fails(self):
+        workflow = (release.ROOT / '.github/workflows/central-release.yml').read_text()
+        _, signing = workflow.split('      - name: Verify manifest, sign exact bytes and validate ZIP offline\n')
+        shell = dedent(signing.split('        run: |\n', 1)[1].split('      - uses:', 1)[0])
+        result = subprocess.run(
+            ['bash', '--noprofile', '--norc', '-c',
+             'mktemp() { return 7; }\ngpg() { echo unexpected-gpg; return 99; }\n' + shell],
+            env={'PATH': os.environ['PATH'], 'GPG_PRIVATE_KEY': 'not-a-real-key',
+                 'GPG_PASSPHRASE': 'rehearsal-only', 'SIGNER': 'A' * 40},
+            text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertNotIn('unexpected-gpg', result.stdout)
 
     def test_publish_endpoint_not_in_workflow(self):
         workflow = (release.ROOT / '.github/workflows/central-release.yml').read_text()

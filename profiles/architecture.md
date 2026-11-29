@@ -13,8 +13,8 @@
 12. AGENTS.md mandatory, central Baseline policy plus project additions.
 13. Agents implement autonomously within defined issues and acceptance criteria.
 14. Agents may add justified dependencies subject to license/security checks.
-15. Agents may create feature branches, commit, push and open PRs; no autonomous merge or release.
-16. Independent reviewer with fresh context, preferably another model.
+15. Agents may create feature branches, commit, push with scoped credentials and open PRs; no autonomous merge or release. In single-owner Baseline, agents contribute from forks, not with upstream write or owner credentials.
+16. Independent AI reviewer with fresh context, preferably another model. In Baseline the sole owner then explicitly reviews the final PR head and merges; no second human is required.
 17. Acceptance criteria and meaningful tests before or during implementation.
 18. Agents must not weaken gates or thresholds on their own.
 19. Track technical debt in issues; no unjustified TODOs.

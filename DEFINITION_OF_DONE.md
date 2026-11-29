@@ -4,8 +4,8 @@
 - [ ] No unauthorized suppressions, threshold reductions or skipped checks.
 - [ ] Dependencies justified; exceptions documented and approved.
 - [ ] Documentation, ADRs, API compatibility and changelog inputs updated where applicable.
-- [ ] CI evidence and limitations reported; independent AI review and human approval before merge.
+- [ ] CI evidence and limitations reported; independent fresh-context AI review of the final PR head, then explicit owner review and owner-only merge.
 - [ ] For release: extended tests, >=75% meaningful mutation score, native executable-runtime and negative tests where native support is claimed, SBOM, signatures, provenance and human approval; validate/sign centrally and promote the same verified artifacts without rebuilding.
-- [ ] Gate-policy changes receive special human approval; report skipped/advisory analysis distinctly from passing required checks. Trusted automated N/A evidence is allowed only for demonstrably non-executable changes; missing/stale/ambiguous evidence or uncovered executable code blocks.
-- [ ] Release prerequisites #11 (Maven Central USER_MANAGED bundle/namespace/metadata/signatures and build-once promotion) and #12 (protected main, trusted required checks, independent human approval, no agent bypass) are validated with explicit owner authorization; CI success alone is not release authorization.
+- [ ] The owner explicitly reviews gate-policy changes and verifies the actual producing workflow and evidence; report skipped/advisory analysis distinctly from passing required checks. Trusted automated N/A evidence is allowed only for demonstrably non-executable changes; missing/stale/ambiguous evidence or uncovered executable code blocks.
+- [ ] Release prerequisites #11 (Maven Central USER_MANAGED bundle/namespace/metadata/signatures and build-once promotion) and #12 (protected main, native required GitHub Actions checks, independent AI review, sole-owner review/merge, no agent bypass) are validated with explicit owner authorization; CI success alone is not release authorization.
 - [ ] Record build duration, repair attempts and AI cost where measurable.

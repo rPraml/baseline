@@ -61,8 +61,9 @@ CI measurements must not be called a full Verify pass.
 ## Genuine remaining prerequisites (not manufactured CI failures)
 
 1. **#12 repository protection:** read-only API inspection during finalization found no repository rulesets (`[]`) and
-   `main` branch protection returned HTTP 404 "Branch not protected". No protection setting was changed. Independent
-   human review and owner-authorized trusted required checks/no agent bypass remain release prerequisites.
+   `main` branch protection returned HTTP 404 "Branch not protected". No protection setting was changed. The revised
+   [single-owner plan](repository-protection.md) requires native checks, independent AI review and explicit owner
+   review/merge, with no agent bypass.
 2. **#11 Central:** namespace, signing, Maven 4 published consumer-model semantics, metadata and exact USER_MANAGED
    bundle validation have not been certified. Local install/reproducibility is not live Central validation. No upload,
    publication, namespace/credential or release change was performed.
@@ -91,22 +92,17 @@ native-binary coverage/reproducibility. Unvalidated native Ebean or named Boot A
 5. Actual publication/tag/release and post-publication resolution tests require separate human authorization. Promote
    the verified artifacts without rebuilding. #11/#5 remain open until their live requirements are demonstrated.
 
-### #12 — protected trusted enforcement, owner action only
+### #12 — native repository protection, owner action only
 
-1. Owner approves a ruleset/branch-protection plan and authorized independent reviewer(s); verify repository/plan
-   capability and how changes to gate/workflow/policy definitions receive protected human review.
-2. For this repository, require the observed check contexts: `java / Maven, coverage, SBOM and licenses`,
-   `java / Gitleaks (redacted)`, `Parent compatibility and negative controls`, `Script regression tests`, and
-   `Spring Boot native executable runtime` (native where support is claimed).
-   Use exact observed check names, a reviewed full provider SHA and a protected base policy; do not require optional
-   Qodana/Sonar checks or copy fixture-only critical-code classification into production.
-3. Define an owner-controlled policy/bootstrap and build-input upgrade procedure before onboarding a consumer:
-   normal mode intentionally rejects POM/wrapper/policy changes and reads policy from the protected base. Bind the
-   approved bootstrap to an owner-reviewed source/policy SHA; do not use the fixture-only `candidate` flag as a consumer
-   bypass or silently relax this check. Then enforce protected main, independent human approval, no agent bypass, least-privilege untrusted PR execution and
-   protected release credentials. Configure only after explicit owner approval; this session makes **no** such changes.
-4. Demonstrate a deliberately failing quality/security control blocks merging, an evidenced non-executable N/A is
-   accepted, and missing/stale/ambiguous/uncovered evidence still blocks. Record enforcement and cold/warm CI timing.
+Follow the [single-owner protection checklist](repository-protection.md) for the six exact PR check names, native
+rulesets, fresh-context AI review followed by explicit owner review/merge, and release environments. Required status
+checks alone do not protect a workflow against changes to its own producer. Owner verification of real gate evidence
+and explicit review of policy changes are mandatory; agents have no bypass. No settings changes were made.
+
+For consumer onboarding, keep the reviewed provider SHA and protected base policy. Normal mode intentionally rejects
+POM/wrapper/policy changes until owner-controlled bootstrap; do not use the fixture-only `candidate` flag as a consumer
+bypass or copy fixture-only classifications into production. Demonstrate failing quality/security controls, evidenced
+non-executable N/A and rejection of missing/stale/ambiguous/uncovered evidence. Record enforcement and CI timing.
 
 ### #4 — first productive pi-bridge pilot
 
@@ -121,7 +117,8 @@ native-binary coverage/reproducibility. Unvalidated native Ebean or named Boot A
 4. Run Fast iteration, full trusted Verify, scheduled/pre-release mutation and applicable native runtime checks; compare
    positive/negative controls. Measure coverage/mutation, false positives, build cold/warm runtime, adoption effort and
    AI costs against the ten-minute CI goal. Fix implementation defects without gate reductions; report unsupported scope.
-5. Present the minimal consumer PR and measurements for independent human approval. No production rollout, merge,
+5. Present the minimal consumer PR and measurements for independent fresh-context AI review and explicit owner review,
+   following any stricter consumer rules. No production rollout, merge,
    release, publication, container/web expansion or protection changes are authorized by this checklist.
 
 ## Issue disposition after an approved merge

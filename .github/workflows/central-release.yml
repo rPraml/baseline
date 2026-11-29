@@ -92,16 +92,17 @@ jobs:
           path: ${{ runner.temp }}/unsigned
       - name: Verify manifest, sign exact bytes and validate ZIP offline
         env:
-          BASELINE_GPG_PRIVATE_KEY: ${{ secrets.BASELINE_GPG_PRIVATE_KEY }}
-          BASELINE_GPG_PASSPHRASE: ${{ secrets.BASELINE_GPG_PASSPHRASE }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           SIGNER: ${{ vars.BASELINE_GPG_FINGERPRINT }}
         run: |
           set -euo pipefail
-          : "${BASELINE_GPG_PRIVATE_KEY:?Missing signing key}" "${BASELINE_GPG_PASSPHRASE:?Missing passphrase}" "${SIGNER:?Missing fingerprint}"
-          export GNUPGHOME=$(mktemp -d)
-          trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
-          printf '%s\n' "$BASELINE_GPG_PRIVATE_KEY" | gpg --batch --no-tty --import
-          unset BASELINE_GPG_PRIVATE_KEY
+          : "${GPG_PRIVATE_KEY:?Missing signing key}" "${GPG_PASSPHRASE:?Missing passphrase}" "${SIGNER:?Missing fingerprint}"
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          trap 'gpgconf --kill gpg-agent || :; rm -rf -- "$GNUPGHOME"' EXIT
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --no-tty --import
+          unset GPG_PRIVATE_KEY
           mkdir "$RUNNER_TEMP/signed"
           python3 -B scripts/central_release.py sign --commit "$GITHUB_SHA" --fingerprint "$SIGNER" \
             --directory "$RUNNER_TEMP/unsigned" --bundle "$RUNNER_TEMP/signed/central-bundle.zip"
@@ -154,12 +155,12 @@ jobs:
       - name: Request USER_MANAGED validation (no automatic retry)
         working-directory: ${{ runner.temp }}/signed
         env:
-          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
-          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
         run: |
           set -euo pipefail
-          : "${CENTRAL_TOKEN_USERNAME:?Missing Portal token username}" "${CENTRAL_TOKEN_PASSWORD:?Missing Portal token password}"
-          bearer=$(printf '%s:%s' "$CENTRAL_TOKEN_USERNAME" "$CENTRAL_TOKEN_PASSWORD" | base64 -w 0)
+          : "${CENTRAL_USERNAME:?Missing Portal token username}" "${CENTRAL_PASSWORD:?Missing Portal token password}"
+          bearer=$(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64 -w 0)
           printf '::add-mask::%s\n' "$bearer"
           status=$(printf 'Authorization: Bearer %s\n' "$bearer" | curl --disable --silent --show-error \
             --proto '=https' --max-time 90 --header @- --output response --write-out '%{http_code}' \

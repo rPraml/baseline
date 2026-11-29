@@ -40,8 +40,9 @@ Surefire/Failsafe and encapsulation controls remain. PIT uses its approved class
 business/mutation scope. The Spring Boot 4.2 classpath AOT/native job builds and runs the real executable and an invalid
 configuration control; no unsupported named-AOT/native matrix is imposed as a gate. Ebean #14 is independent.
 
-#11 Maven Central validation/signatures/build-once promotion and #12 protected main/trusted required checks/independent
-human approval remain release prerequisites. The old unconditional red rollout job is removed rather than manufacturing
+#11 Maven Central validation/signatures/build-once promotion and #12 protected main with native required Actions checks,
+independent fresh-context AI review and explicit owner review/merge remain release prerequisites. The owner verifies
+the actual workflow and evidence, especially for changes to gate definitions; a check context is not a trust boundary. The old unconditional red rollout job is removed rather than manufacturing
 release clearance. No repository protection, consumer repository, merge or release changes are made here. Adopt with a
 reviewed full provider SHA under #12; never use `pull_request_target` or inherit release secrets for untrusted builds.
 

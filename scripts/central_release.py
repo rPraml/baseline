@@ -241,7 +241,7 @@ def sign(directory, commit, signer, output):
                 artifact = directory / path
                 signature = archive.with_suffix('.asc')
                 argv = ['--armor', '--local-user', f'{signer}!', '--output', signature, '--detach-sign', artifact]
-                passphrase = os.environ.get('BASELINE_GPG_PASSPHRASE')
+                passphrase = os.environ.get('GPG_PASSPHRASE')
                 if passphrase is not None:
                     gpg('--pinentry-mode', 'loopback', '--passphrase-fd', '0', *argv,
                         input=passphrase + '\n', text=True)
