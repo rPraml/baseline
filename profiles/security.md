@@ -11,7 +11,7 @@
 10. For a genuine SPDX `OR`, one approved alternative suffices; for `AND`, every applicable license must be approved. Do not infer `OR` from a flat metadata list. GPL, LGPL and AGPL require explicit review if selected or required; unknown or ambiguous license terms require explicit review.
 11. Trivy is mandatory for product images. The isolated Qodana development tool is covered by the exception below.
 12. Sigstore/Cosign and required Maven Central signatures.
-13. GitHub Artifact Attestations or SLSA provenance where supported.
+13. GitHub Artifact Attestations or SLSA provenance where supported; not required for Baseline's own manual Central release.
 14. Regular OpenSSF Scorecard analysis for public repositories.
 15. OWASP ZAP before releases of publicly reachable web applications; use authorized test targets.
 16. Scanner failures fail CI, no silent approval.

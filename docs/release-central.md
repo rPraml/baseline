@@ -1,32 +1,48 @@
 # Owner runbook: Central 0.1.0 (#11)
 
-**No upload or publication is authorized by this runbook.** The only release operation in Actions is an offline rehearsal with an ephemeral test key. There are no credentialed release jobs. Use an owner-controlled workstation and keep the Central account/token and signing key out of agent environments and CI. Remove any legacy repository-level release secrets after confirming where the owner holds the keys; rotate if exposure is possible.
+The release contains `dev.praml:baseline-checkstyle` (JAR, sources and Javadoc), `dev.praml:baseline-parent`,
+and `dev.praml:baseline-spring-boot-parent` (both POMs). The reactor and fixtures are not shipped.
 
-## Prepare (no upload)
+## Owner setup
 
-1. Review the tested main commit and native PR checks under [repository protection](repository-protection.md). Confirm the Central Portal's `dev.praml` namespace, that the three 0.1.0 coordinates are available, and that Central can retrieve the public signing key. Verify the source commit and sign the release tag when authorized.
-2. On that checkout, use installed Maven 3.9+/Java 25, trusted Maven settings, and the owner GPG agent. Supply the primary fingerprint of the authorized key; do not place a private key, passphrase or Central token in Maven arguments:
+1. Confirm [repository protection](repository-protection.md), the reviewed `main` commit and its passing PR checks,
+   including native runtime. Verify access to the `dev.praml` namespace in [Central Portal](https://central.sonatype.com/),
+   that the release coordinates are not already staged or published, and that Central can retrieve the public signing key.
+2. In GitHub **Settings → Environments**, create `release` before dispatching the workflow. Allow deployments only from
+   the `main` branch (no tags), require the owner as reviewer, disable prevent self-review so the sole owner can approve
+   their own dispatch, and disallow administrator bypass.
+3. Store these four secrets in the `release` environment, keeping their existing names:
 
-   ```sh
-   python3 -B scripts/prepare-central.py /path/to/new-output-dir "$OWNER_GPG_FINGERPRINT"
-   ```
+   | Secret | Value |
+   | --- | --- |
+   | `GPG_PRIVATE_KEY` | ASCII-armored export of one release signing key |
+   | `GPG_PASSPHRASE` | Its passphrase |
+   | `CENTRAL_USERNAME` | Central Portal user token username |
+   | `CENTRAL_PASSWORD` | Central Portal user token password |
 
-   The official Maven GPG and Central Publishing plugins sign and create `central-bundle.zip` with upload disabled. The command validates release metadata, payload checksums, signatures and original consumer POM bytes. Only the Checkstyle JAR (with its sources and Javadoc) and the two parent POMs are included. CycloneDX writes `baseline-release.json` for those modules, not the test reactor or build-plugin dependencies.
-3. Test the signed consumer artifacts, not an earlier install at the same coordinates. In a fresh shell without release credentials, create a fresh Maven repository from the checked ZIP. Only install the two fixture-only annotation processors, not the release modules:
+   Re-enter the values from the owner's trusted source; GitHub does not return stored secret values. Verify the
+   environment entries and remove any repository-level or legacy environment copies. Rotate if exposure is possible.
+   Never give owner or release credentials to agents. A Portal token may also allow publication; the workflow limits
+   the upload mode, not the token's permissions.
 
-   ```sh
-   work=$(mktemp -d)
-   unzip -q /path/to/new-output-dir/central-bundle.zip -d "$work/m2"
-   export MAVEN_OPTS="-Dmaven.repo.local=$work/m2"
-   mvn -B -ntp -f fixtures/processor/pom.xml install
-   mvn -B -ntp -f fixtures/broken-processor/pom.xml install
-   python3 -B scripts/verify-fixtures.py
-   ```
+## Stage and publish
 
-4. Inspect the reports and keep the exact ZIP and SBOM. Record the reviewed main commit/signed tag, the checksums and relevant Actions run. That record is not a GitHub/SLSA attestation; resolve how to satisfy the existing provenance expectation where supported before a real release. There is no byte-identical rebuild or timestamp proof.
+1. When authorized to stage, dispatch **Baseline Central release** in GitHub Actions on `main`. Verify the run's commit
+   is the one reviewed, then approve the `release` environment. Do not dispatch or approve merely to test the workflow:
+   every successful release run uploads to Central.
+2. The job uses installed Maven 3.9+ and Java 25. It reuses `scripts/prepare-central.py` from the uncredentialed PR
+   rehearsal: the official Maven GPG and Central Publishing plugins sign and bundle the three modules with Maven
+   upload and auto-publication disabled. The script checks POMs, metadata, checksums and signatures and produces a
+   CycloneDX SBOM. The workflow tests consumers against the signed bundle in a fresh local Maven repository before
+   uploading that same ZIP through the [Central Publisher API](https://central.sonatype.org/publish/publish-portal-api/)
+   as `USER_MANAGED`. This workflow requires no reproducibility checks or attestations. It does not rebuild,
+   publish, create tags or create a GitHub release.
+3. Record the commit, run URL and deployment ID from the job summary. Retain the ZIP and SBOM from the `central-release`
+   Actions artifact. If the upload fails or times out, check the Portal for an existing deployment before retrying.
+   Upload success only means Central accepted the ZIP, not that it validated the release.
+4. In Central Portal, verify the deployment ID, coordinates and `VALIDATED` status. When separately authorized to
+   publish, publish that same deployment in the Portal. Verify the coordinates resolve publicly. Retain the CycloneDX
+   JSON with the GitHub release for the approved signed tag. No consumer adoption is implied.
 
-## Stage and publish (owner only, separately authorized)
-
-- In the Central Portal, upload the exact checked ZIP as a **USER_MANAGED** deployment (no auto-publish). Inspect validation, signature and coordinate results. No live Central validation was attempted for #24.
-- Only after explicit approval, publish that validated deployment without rebuilding, check the three coordinates resolve, and attach the CycloneDX JSON to the GitHub release for the approved signed tag. Don't treat a passing rehearsal as authorization.
-- Adopt in pi-bridge only with separate approval after 0.1.0 is actually available. Reference image/support, hosted checks and repository protection remain release prerequisites under #24.
+For a no-upload test, use the PR job **Central bundle rehearsal (ephemeral key)**. It runs the same Maven preparation
+with a disposable key and no Portal token. Do not use the release workflow for rehearsal.
