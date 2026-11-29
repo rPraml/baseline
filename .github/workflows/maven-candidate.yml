@@ -41,10 +41,14 @@ jobs:
       - name: Provision pinned Maven, JaCoCo and OSV
         run: |
           set -euo pipefail
-          bash baseline/scripts/install-ci-maven "$RUNNER_TEMP/tools"
-          bash baseline/scripts/install-ci-check-tool jacoco "$RUNNER_TEMP/tools/jacoco-cli.jar"
-          bash baseline/scripts/install-ci-check-tool osv "$RUNNER_TEMP/tools/osv"
+          # RUNNER_TEMP is private to the runner user; Maven must be executable by baseline-build.
+          sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0755 /opt/baseline-ci
+          bash baseline/scripts/install-ci-maven /opt/baseline-ci
+          bash baseline/scripts/install-ci-check-tool jacoco /opt/baseline-ci/jacoco-cli.jar
+          bash baseline/scripts/install-ci-check-tool osv /opt/baseline-ci/osv
           sudo useradd --no-create-home --shell /usr/sbin/nologin baseline-build
+          sudo -n -u baseline-build test -x /opt/baseline-ci/apache-maven-4.0.0-rc-7/bin/mvn
+          sudo -n -u baseline-build test -x "$JAVA_HOME/bin/java"
       - name: Fresh verify, independent evidence and security checks
         env:
           EVENT_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -75,8 +79,8 @@ jobs:
           if [[ "$DEEP" == true ]]; then args+=(--deep); fi
           set +e
           python3 -B baseline/scripts/ci_java.py --repo project --base "$BASE" --head "$HEAD" \
-            --java "$JAVA_HOME" --maven "$RUNNER_TEMP/tools/apache-maven-4.0.0-rc-7/bin/mvn" \
-            --jacoco-cli "$RUNNER_TEMP/tools/jacoco-cli.jar" --scanner "$RUNNER_TEMP/tools/osv" \
+            --java "$JAVA_HOME" --maven /opt/baseline-ci/apache-maven-4.0.0-rc-7/bin/mvn \
+            --jacoco-cli /opt/baseline-ci/jacoco-cli.jar --scanner /opt/baseline-ci/osv \
             --build "$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" --isolated "${args[@]}"
           result=$?
           case "$result" in
