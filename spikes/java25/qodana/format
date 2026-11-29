@@ -1,8 +1,14 @@
 #!/bin/sh
 set -eu
 
+image=docker.io/jetbrains/qodana-jvm-community:2026.3@sha256:5420d961a4f3a850adc47fc6565916eb6fe558f3205f511ac7bc75b98812c37e
+
+if [ "$#" -eq 1 ] && [ "$1" = pull ]; then
+    exec docker pull --platform linux/amd64 "$image"
+fi
+
 usage() {
-    printf '%s\n' 'Usage: format {check|write} <Java and XML source directory>' >&2
+    printf '%s\n' 'Usage: format pull | format {check|write} <Java and XML source directory>' >&2
     exit 2
 }
 
@@ -30,7 +36,6 @@ case "$source$style" in *','* | *'"'* | *"$newline"*) usage ;; esac
     echo 'No Java or XML files to format.' >&2
     exit 2
 }
-image=docker.io/jetbrains/qodana-jvm-community@sha256:d14060d3c0d968c344fcbbc1f6631beeb0e4392cb38602de44a96dccd50e989c
 mount="type=bind,source=$source,target=/work"
 if [ "$mode" = check ]; then
     mount="$mount,readonly"

@@ -1,8 +1,0 @@
-package dev.praml.negative;
-
-public class MutationTarget {
-
-    public int increment(int value) {
-        return value + 1;
-    }
-}

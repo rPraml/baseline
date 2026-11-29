@@ -1,5 +1,7 @@
 # ADR 001: JPMS adoption policy
 
+> Historical evidence. [Current standards](../STANDARDS.md) supersede these policies and commands. The previous implementation is available at [the pre-#24 revision](https://github.com/rPraml/baseline/tree/fcacba0f0082134c1473f9a99ad767f52e23ee21).
+
 **Status:** Accepted owner revision #19 (2026-11-29), superseding the earlier mandatory policy: JPMS is optional for applications and recommended, not mandatory, for libraries.
 
 Earlier policy required explicit descriptors and named-module runtime for new Java projects. That requirement is withdrawn. Preserve named-module tests for supported configurations, but do not reject approved classpath configurations. Where JPMS is used, prefer stable module names, narrow exports and qualified opens justified by demonstrated reflection needs.

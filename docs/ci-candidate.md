@@ -1,51 +1,9 @@
-# Java CI implementation and adoption
+# Baseline Java CI
 
-The reusable `.github/workflows/maven-candidate.yml` checks implementation quality/security, **not release authorization**.
-`candidate=true` selects Baseline's fixture-only inventory; normal callers use their protected `.baseline/java.json` from
-the verified base. `deep=true` adds PIT for the protected target list at the unchanged 75% threshold. PR validation
-exercises that path; main pushes verify, and scheduled/manual main runs add mutation checks. Required numeric coverage
-is 80% overall line/branch, 90% changed executable lines, and 95% security-critical lines.
+[Java CI](../.github/workflows/pr-validation.yml) runs on PRs to main and main pushes. It uses the runner's Maven 3 and JDK 25 from setup-java. The Java job caches Maven dependencies; the workflow needs no secret, writes no repository data, and does not share caches with release preparation. There is no privileged PR or credentialed release workflow.
 
-The workflow is pinned by full SHA when adopted. It checks out provider code using `job.workflow_repository` /
-`job.workflow_sha`, binds PR merge parents to event head/base, snapshots regular Git blobs, validates the declared reactor,
-and runs Maven as an unprivileged build user with fresh home/settings/cache. Fresh test reports cannot contain skips,
-errors or failures. Compiled-class inventory, JaCoCo sessions and report hashes are validated, and an independent JaCoCo
-CLI regeneration must agree with Maven's evidence. Missing/stale/ambiguous coverage evidence blocks.
+The Maven lifecycle runs compiler, Checkstyle, Surefire, Failsafe and JaCoCo checks. The Java job also builds installed consumers, runs intentional failures and checks dependency licenses/vulnerabilities. Gitleaks, the isolated formatter, ephemeral-key Central rehearsal and the Boot native fixture run in independent jobs. See the [required check plan](repository-protection.md#required-status-check-names). Product repositories can start with ordinary build/check steps; a reusable policy engine is not required for pi-bridge.
 
-Changed-coverage **N/A is accepted only with trusted automated evidence of no executable changed lines**; it remains
-reported as N/A, not 100% coverage. Mixed changes use the executable denominator; mapped non-instruction lines do not
-force human approval. Missing ordinary source mappings, invented executable descriptor rows, unsafe paths and ambiguous
-attribution remain errors. Deleted Java scope or pure removal-only hunks cannot be certified from head-only evidence and
-fail conservatively. No per-case human N/A approval is required. Overall/security-critical gates still apply. A Java module
-without executable overall coverage is not silently N/A; POM/resource-only applicability is explicit and checked.
+[SonarQube](../.github/workflows/sonar.yml) runs only on main and is advisory. The owner configures `BASELINE_SONAR_HOST_URL` and `BASELINE_SONAR_PROJECT_KEY` as repository variables and stores a project-scoped `BASELINE_SONAR_TOKEN` only in the `sonar-analysis` environment, restricted to the `main` branch. Without a host the job is skipped. It uses the standard Maven scanner and reports failure or non-execution separately. Keep the token out of PRs and use a service reachable only through an owner-approved setup; no PR-analysis workaround.
 
-Dependency trees are reconciled with the CycloneDX SBOM before license/OSV checks. Genuine SPDX OR permits one globally
-approved alternative; AND requires all terms. Flat ambiguous metadata needs exact purl/SHA/license-ID upstream evidence,
-not a new approval. OSV applies the highest attributable CVSS 3.1/4 base score: >=7 blocks, unscored/ambiguous findings
-and scanner errors block. Gitleaks remains required and redacted. The runner's overall exit is 0 only when all applicable
-gates pass or have evidenced N/A; failures/errors remain nonzero. N/A is identified separately in the log.
-
-IntelliJ code style remains standard. **Required CI does not execute the uncleared Qodana image**; formatter execution is
-optional and #9 is an independent security/update follow-up, not a 1.0 release blocker. Formatter-wrapper unit tests use a
-fake formatter and do not pull/run that image. No clearance is implied by not executing it.
-
-SonarQube is optional, defaults **off**, and is not a 1.0 prerequisite. Its main-only workflow retains explicit
-`BASELINE_SONAR_MODE=off|advisory|required`. Advisory findings/setup outages are identified; required mode fails closed
-on missing configuration, setup/scanner failure or a failed quality gate. Skipped analysis is never reported passed.
-Project-scoped credentials are supplied only to the scanner, not Maven preparation. No PR Sonar service is required.
-
-Applications may use classpath or JPMS; libraries are encouraged, not required, to use JPMS. Supported named-module
-Surefire/Failsafe and encapsulation controls remain. PIT uses its approved classpath minion with business tests; only
-`jpms-runtime`-tagged module-identity contract checks are excluded from that tool, **not** from the named JVM suites or
-business/mutation scope. The Spring Boot 4.2 classpath AOT/native job builds and runs the real executable and an invalid
-configuration control; no unsupported named-AOT/native matrix is imposed as a gate. Ebean #14 is independent.
-
-#11 Maven Central validation/signatures/build-once promotion and #12 protected main with native required Actions checks,
-independent fresh-context AI review and explicit owner review/merge remain release prerequisites. The owner verifies
-the actual workflow and evidence, especially for changes to gate definitions; a check context is not a trust boundary. The old unconditional red rollout job is removed rather than manufacturing
-release clearance. No repository protection, consumer repository, merge or release changes are made here. Adopt with a
-reviewed full provider SHA under #12; never use `pull_request_target` or inherit release secrets for untrusted builds.
-
-See [finalization report and pilot checklist](implementation-report-finalization.md), [coverage scope](coverage-experiment.md)
-and [security checks](security-checks.md). Conventional literal Maven reactor/source layouts are supported; profile-declared
-modules, nonliteral inventories and ambiguous mappings fail rather than receiving a fabricated result.
+#3 still needs hosted verification and owner adoption of the security/CI checks. #10's changed/critical coverage design is superseded by #24, not an unfinished required implementation; confirm issue disposition and configure/observe advisory SonarQube separately. #12 protection remains owner work. Historical results and #24 measurements are distinct; measure a hosted run before claiming the under-ten-minute PR goal.

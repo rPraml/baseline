@@ -4,6 +4,8 @@ All notable changes will be documented here. This project has not released a ver
 
 ## Unreleased
 
+- #24 supersedes the earlier candidate policies below: installed Maven 3.9+/Java 25, standard JaCoCo, normal Actions CI, isolated required IntelliJ formatting pending direct-use confirmation, advisory main SonarQube, and official Maven plugins for local Central preparation. Product vulnerability, secret and license checks remain blocking. No release or consumer changes.
+
 - Prepare the three 0.1.0 Maven Central artifacts, including signed-bundle rehearsal, standalone consumer verification and separately approved USER_MANAGED staging. Document single-owner native repository protection and use the owner-configured secret names; nothing published or applied (#11, #12).
 
 - Finalize PR #21 under the revised Java-pilot policy: optional application JPMS, recommended library JPMS, meaningful classpath PIT, supported classpath AOT/native runtime tests, trusted automated non-executable coverage N/A, and optional formatter/Sonar. Required CI no longer executes uncleared Qodana or an artificial release-clearance failure. #11/#12 remain release prerequisites; web/container profiles and independent Ebean work do not block the pilot.

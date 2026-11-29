@@ -1,20 +1,12 @@
 # Baseline
 
-Versioned engineering standards and reusable Maven parent candidates for Java 25 applications. **No version has been
-released and no consumer is approved for adoption.** This repository records 131 accepted policy decisions and their
-compatibility evidence.
+Baseline is a small set of engineering standards and Maven build defaults for Java 25 products. **0.1.0 is not released.** The first planned adopter is pi-bridge, followed by Sortghost, each with separate owner approval.
 
-- [Standards](STANDARDS.md) · [Java profile](profiles/java.md) · [Testing](profiles/testing.md) · [Security](profiles/security.md)
-- [Java pilot readiness and final evidence](docs/implementation-report-finalization.md)
-- [Central 0.1.0 release runbook](docs/release-central.md) · [Repository protection plan](docs/repository-protection.md)
-- [Maven parents: implementation and verification report](docs/maven-parents.md)
-- [Maven 4 / Java 25 compatibility spike](spikes/java25/README.md)
-- [Definition of Done](DEFINITION_OF_DONE.md) · [Roadmap](ROADMAP.md)
+- [Standards](STANDARDS.md) · [Definition of Done](DEFINITION_OF_DONE.md) · [Roadmap](ROADMAP.md)
+- [Maven parents](docs/maven-parents.md) · [CI](docs/ci-candidate.md) · [Formatter](docs/formatter.md) · [Security](docs/security-checks.md)
+- [Central release runbook](docs/release-central.md) · [Repository protection](docs/repository-protection.md)
+- [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
-Planned Central coordinates: `dev.praml:baseline-parent:0.1.0`, `dev.praml:baseline-spring-boot-parent:0.1.0`, and
-`dev.praml:baseline-checkstyle:0.1.0`. Apache-2.0 applies to repository content under [LICENSE](LICENSE); third-party
-notices remain applicable to tools and dependencies. Maven model 4.0.0 consumer POMs are used with pinned Maven
-4.0.0-rc-7. The Spring Boot parent requires a consumer-selected BOM version and does not manage application
-libraries.
+Use an installed Maven 3.9+ and JDK 25. Run `mvn -B -ntp clean install` to test and install the parents and reference fixtures locally. Run `python3 -B scripts/verify-fixtures.py` for isolated consumer and intentional-failure tests. Neither operation deploys anything.
 
-Use `./mvnw clean install` to build the local reference reactor. Before release, satisfy security/SBOM, trusted coverage, Maven Central USER_MANAGED validation/signatures/build-once promotion, and protected main with required checks, independent AI review and owner review/merge. Any productive consumer pilot still requires explicit owner approval and a provenance-bound, reviewed Baseline version; a candidate pilot is not release clearance. Formatter #9 is a separate follow-up, not a release blocker. The release workflow can prepare and stage a bundle only; publication is a separate human action.
+Baseline is [Apache-2.0 licensed](LICENSE); upstream tools have their own terms. Earlier spike and implementation reports are historical evidence, not current policy.

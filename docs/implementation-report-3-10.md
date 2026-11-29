@@ -1,5 +1,7 @@
 # Implementation report: #3 and #10
 
+> Historical evidence. [Current standards](../STANDARDS.md) supersede these policies and commands. The previous implementation is available at [the pre-#24 revision](https://github.com/rPraml/baseline/tree/fcacba0f0082134c1473f9a99ad767f52e23ee21).
+
 **Policy/status update:** [PR #21 finalization and pilot checklist](implementation-report-finalization.md) is authoritative for the approved 1.0 scope. Earlier phases below retain historical evidence, not current blockers: applications may use classpath/JPMS; PIT classpath and classpath AOT/native are approved; Ebean and optional formatter/Sonar work do not block Baseline. Trusted automated non-executable coverage N/A needs no per-case human approval. #11/#12 remain release prerequisites.
 
 **Draft, not rollout approval.** [PR #16](https://github.com/rPraml/baseline/pull/16) keeps the production-clearance check red. The draft exercises the reusable workflow on a credential-free `pull_request` trigger; no merge was needed to run it. No protection changes, secrets configuration, releases, consumer changes, security waivers or publication were made.

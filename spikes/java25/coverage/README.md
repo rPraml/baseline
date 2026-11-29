@@ -1,5 +1,7 @@
 # Round 9 spike: independent changed Java line coverage
 
+> Historical evidence. [Current standards](../../../STANDARDS.md) supersede these policies and commands. The previous implementation is available at [the pre-#24 revision](https://github.com/rPraml/baseline/tree/fcacba0f0082134c1473f9a99ad767f52e23ee21).
+
 This spike validates a **90% changed executable-line** check independent of SonarQube. It does not wire a CI gate, change the fixture or replace the existing **80% overall line and branch** checks. **95% security-critical line coverage remains a separate requirement**; identifying that scope and enforcing its coverage are not implemented here.
 
 ## Run
