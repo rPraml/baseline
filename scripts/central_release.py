@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from urllib.request import urlopen
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
@@ -26,6 +27,7 @@ NS = {'': 'http://maven.apache.org/POM/4.0.0'}
 CHECKSUMS = ('md5', 'sha1', 'sha256', 'sha512')
 MANIFEST = 'manifest.json'
 BUNDLE = 'central-bundle.zip'
+CENTRAL = 'https://repo.maven.apache.org/maven2'
 
 
 def need(condition, message):
@@ -96,7 +98,9 @@ def maven(work, source, settings=''):
     # No caller Maven startup hooks or private settings; use a new local repository for each phase.
     work.mkdir()
     config = work / 'settings.xml'
-    config.write_text(f'<settings>{settings}</settings>\n')
+    config.write_text('<settings><mirrors><mirror><id>public-central</id>'
+                      f'<url>{CENTRAL}</url><mirrorOf>*,!release-staging</mirrorOf></mirror></mirrors>'
+                      f'{settings}</settings>\n')
     empty = work / 'empty.xml'
     empty.write_text('<settings/>\n')
     env = {k: os.environ[k] for k in ('HOME', 'PATH', 'JAVA_HOME') if k in os.environ}
@@ -260,9 +264,8 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     for name in ('build', 'sign', 'validate', 'resolve-central'):
         cmd = sub.add_parser(name)
-        if name != 'resolve-central':
-            cmd.add_argument('--commit', required=True)
-            cmd.add_argument('--directory', required=True, type=lambda path: Path(path).resolve())
+        cmd.add_argument('--commit', required=True)
+        cmd.add_argument('--directory', required=True, type=lambda path: Path(path).resolve())
         if name in ('sign', 'validate'):
             cmd.add_argument('--fingerprint', required=True)
             cmd.add_argument('--bundle', required=True, type=lambda path: Path(path).resolve())
@@ -275,8 +278,13 @@ def main():
         elif args.command == 'validate':
             verify_bundle(args.bundle, manifest_at(args.directory, args.commit), args.fingerprint)
         else:
+            hashes = manifest_at(args.directory, args.commit)
+            for path in PAYLOAD:
+                with urlopen(f'{CENTRAL}/{path}', timeout=30) as response:
+                    need(digest(response.read()) == hashes[path], f'public Central bytes differ: {path}')
             with tempfile.TemporaryDirectory(prefix='baseline-central-') as temporary:
                 consumers(Path(temporary) / 'consumer', ROOT)
+            print('PASS: all six public Central payloads match the release manifest')
     except (ValueError, OSError, KeyError, ET.ParseError, BadZipFile, subprocess.CalledProcessError) as error:
         parser.exit(1, f'Central release check failed: {error}\n')
 
