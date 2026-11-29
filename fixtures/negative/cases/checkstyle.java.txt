@@ -1,0 +1,10 @@
+package dev.praml.negative;
+
+import java.util.*;
+
+public class Broken {
+
+    public int value() {
+        return 1;
+    }
+}

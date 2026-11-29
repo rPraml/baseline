@@ -1,0 +1,10 @@
+package dev.praml.negative;
+
+import java.util.List;
+
+public class Broken {
+
+    public List values() {
+        return List.of("raw");
+    }
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent><groupId>dev.praml</groupId><artifactId>baseline-parent</artifactId><version>0.1.0-SNAPSHOT</version><relativePath/></parent>
+    <groupId>dev.praml.fixtures</groupId><artifactId>negative-fixture</artifactId><version>0.1.0-SNAPSHOT</version>
+    <dependencies>
+        <dependency><groupId>org.jspecify</groupId><artifactId>jspecify</artifactId></dependency>
+        <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+    </dependencies>
+    <profiles><profile><id>broken-processor</id><build><plugins><plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId>
+        <configuration><annotationProcessorPaths combine.children="append">
+            <path><groupId>dev.praml.fixtures</groupId><artifactId>broken-processor</artifactId><version>0.1.0-SNAPSHOT</version></path>
+        </annotationProcessorPaths></configuration>
+    </plugin></plugins></build></profile></profiles>
+</project>

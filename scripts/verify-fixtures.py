@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Build/install both parents and verify isolated intentional-failure consumers."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+NEGATIVE = ROOT / "fixtures/negative"
+CASES = {
+    "rawtypes": "rawtypes",
+    "deprecated": "deprecated",
+    "error-prone": "ReferenceEquality",
+    "nullaway": "NullAway",
+    "checkstyle": "AvoidStarImport",
+    "processor": "Intentional broken processor fixture",
+    "coverage": "Coverage checks have not been met",
+}
+
+
+def run(command: list[str], *, env: dict[str, str], log: Path, expected: int = 0, marker: str | None = None) -> str:
+    result = subprocess.run(command, cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    log.write_text(result.stdout, encoding="utf-8")
+    if result.returncode != expected or (marker and marker.lower() not in result.stdout.lower()):
+        excerpt = result.stdout[-12000:]
+        raise RuntimeError(
+            f"Command exit {result.returncode}, expected {expected}; marker={marker!r}\n"
+            f"Command: {' '.join(command)}\nLog: {log}\n{excerpt}"
+        )
+    return result.stdout
+
+
+def executed_tests() -> int:
+    count = 0
+    reports = list(ROOT.glob("**/target/surefire-reports/TEST-*.xml"))
+    reports.extend(ROOT.glob("**/target/failsafe-reports/TEST-*.xml"))
+    for report in reports:
+        suite = ET.parse(report).getroot()
+        count += int(suite.attrib.get("tests", "0"))
+        if any(int(suite.attrib.get(key, "0")) for key in ("errors", "failures", "skipped")):
+            raise RuntimeError(f"Test report is not clean: {report}")
+    if count < 1:
+        raise RuntimeError("No JUnit test reports were produced")
+    return count
+
+
+def artifact_hashes() -> dict[str, str]:
+    result = {}
+    for module in (ROOT / "baseline-checkstyle", ROOT / "fixtures/processor", ROOT / "fixtures/broken-processor",
+                   ROOT / "fixtures/generic-positive", ROOT / "fixtures/spring-boot-positive"):
+        for jar in sorted((module / "target").glob("*.jar")):
+            if jar.name.endswith("-sources.jar") or jar.name.endswith("-javadoc.jar"):
+                continue
+            result[str(jar.relative_to(ROOT))] = hashlib.sha256(jar.read_bytes()).hexdigest()
+    if len(result) != 5:
+        raise RuntimeError(f"Expected five fixture/config JARs, found {len(result)}: {sorted(result)}")
+    return result
+
+
+def prepare_case(tmp: Path, name: str) -> tuple[Path, bool]:
+    project = tmp / name
+    shutil.copytree(NEGATIVE, project, ignore=shutil.ignore_patterns("cases", "target", "__pycache__"))
+    sources = project / "src/main/java/dev/praml/negative"
+    tests = project / "src/test/java/dev/praml/negative"
+    sources.mkdir(parents=True, exist_ok=True)
+    source = NEGATIVE / "cases" / f"{name}.java.txt"
+    if not source.exists():
+        raise RuntimeError(f"Missing negative source fixture: {source}")
+    target_name = {"coverage": "CoverageTarget.java", "pitest": "MutationTarget.java"}.get(name, "Broken.java")
+    shutil.copyfile(source, sources / target_name)
+    if name == "deprecated":
+        shutil.copyfile(NEGATIVE / "cases/deprecated-client.java.txt", sources / "DeprecatedClient.java")
+    if name in ("coverage", "pitest"):
+        tests.mkdir(parents=True, exist_ok=True)
+        test_name = "CoverageTargetTest.java" if name == "coverage" else "MutationTargetTest.java"
+        shutil.copyfile(NEGATIVE / f"cases/{name}-test.java.txt", tests / test_name)
+    return project / "pom.xml", name == "processor"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--maven", required=True, type=Path, help="absolute Maven 4.0.0-rc-7 executable")
+    parser.add_argument("--java", required=True, type=Path, help="Java 25 executable")
+    parser.add_argument("--repository", required=True, type=Path, help="isolated local Maven repository (no private settings)")
+    parser.add_argument("--work-dir", type=Path, help="private scratch directory for logs and temporary consumers")
+    args = parser.parse_args()
+    maven = args.maven.resolve(strict=True)
+    java = args.java.resolve(strict=True)
+    repository = args.repository.resolve()
+    repository.mkdir(parents=True, exist_ok=True)
+    java_home = java.parent.parent
+    if not (java_home / "release").is_file() or not java.is_file():
+        raise RuntimeError(f"Expected an installed JDK at {java_home}")
+    if args.work_dir:
+        work = args.work_dir.resolve()
+        work.mkdir(parents=True, exist_ok=True, mode=0o700)
+        scratch = Path(tempfile.mkdtemp(prefix="fixtures-", dir=work))
+    else:
+        scratch = Path(tempfile.mkdtemp(prefix="baseline-fixtures-", dir=Path.home()))
+    settings = scratch / "settings.xml"
+    settings.write_text("<settings><interactiveMode>false</interactiveMode></settings>\n", encoding="utf-8")
+    env = {
+        "PATH": f"{java_home / 'bin'}:/usr/bin:/bin",
+        "HOME": str(Path.home()),
+        "JAVA_HOME": str(java_home),
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC",
+    }
+    common = [str(maven), "-B", "-ntp", "--global-settings", str(settings),
+              "--settings", str(settings), f"-Dmaven.repo.local={repository}"]
+    try:
+        first = scratch / "reactor-first.log"
+        started = time.monotonic()
+        run(common + ["clean", "install"], env=env, log=first)
+        first_seconds = time.monotonic() - started
+        first_hashes = artifact_hashes()
+        second = scratch / "reactor-second.log"
+        started = time.monotonic()
+        run(common + ["-o", "clean", "install"], env=env, log=second)
+        second_seconds = time.monotonic() - started
+        second_hashes = artifact_hashes()
+        test_count = executed_tests()
+        if first_hashes != second_hashes:
+            raise RuntimeError(f"Clean-build artifacts are not byte-identical:\n{first_hashes}\n{second_hashes}")
+        print(
+            f"PASS reactor: Maven clean install; {test_count} JUnit tests; "
+            f"{len(first_hashes)} JARs byte-identical across clean builds "
+            f"({first_seconds:.2f}s online, {second_seconds:.2f}s offline on this host)"
+        )
+
+        offline = common + ["-o"]
+        for name, marker in CASES.items():
+            pom, enable_profile = prepare_case(scratch, name)
+            command = offline + (["-Pbroken-processor"] if enable_profile else []) + ["-f", str(pom), "clean", "verify"]
+            log = scratch / f"negative-{name}.log"
+            run(command, env=env, log=log, expected=1, marker=marker)
+            print(f"PASS negative/{name}: expected failure marker {marker!r}")
+
+        for module in ("generic-positive", "spring-boot-positive"):
+            project = scratch / f"installed-{module}"
+            shutil.copytree(ROOT / "fixtures" / module, project, ignore=shutil.ignore_patterns("target"))
+            output = run(offline + ["-f", str(project / "pom.xml"), "clean", "verify"],
+                         env=env, log=scratch / f"installed-{module}.log")
+            if module == "spring-boot-positive" and "spring-boot:4.0.10:repackage" not in output:
+                raise RuntimeError("Installed Spring parent did not run the consumer-selected Boot repackage")
+            print(f"PASS installed consumer/{module}: isolated clean verify using local parent POMs")
+
+        effective = scratch / "spring-boot-effective-pom.xml"
+        run(common + ["-f", str(ROOT / "fixtures/spring-boot-positive/pom.xml"),
+                      "org.apache.maven.plugins:maven-help-plugin:3.5.1:effective-pom",
+                      f"-Doutput={effective}"], env=env, log=scratch / "effective-pom.log")
+        ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+        model = ET.parse(effective).getroot()
+        dependencies = model.findall("./m:dependencyManagement/m:dependencies/m:dependency", ns)
+        if not any(dep.findtext("m:groupId", namespaces=ns) == "org.springframework.boot"
+                   and dep.findtext("m:artifactId", namespaces=ns) == "spring-boot-starter"
+                   and dep.findtext("m:version", namespaces=ns) == "4.0.10" for dep in dependencies):
+            raise RuntimeError("Effective BOM did not manage spring-boot-starter at 4.0.10")
+        plugins = model.findall("./m:build/m:plugins/m:plugin", ns)
+        boot = next((p for p in plugins if p.findtext("m:artifactId", namespaces=ns) == "spring-boot-maven-plugin"), None)
+        if boot is None or boot.findtext("m:version", namespaces=ns) != "4.0.10" or not any(
+            goal.text == "repackage" for goal in boot.findall("./m:executions/m:execution/m:goals/m:goal", ns)
+        ):
+            raise RuntimeError("Effective Boot plugin version or repackage execution missing")
+        if not any(p.findtext("m:artifactId", namespaces=ns) == "maven-compiler-plugin" for p in plugins):
+            raise RuntimeError("Effective compiler plugin missing")
+        print("PASS Spring Boot effective POM: consumer-selected Boot 4.0.10 and inherited plugin defaults")
+
+        pitest = "org.pitest:pitest-maven:1.30.2:mutationCoverage"
+        positive_pom = ROOT / "fixtures/generic-positive/pom.xml"
+        run(common + ["-f", str(positive_pom), "-Pbaseline-pitest", pitest],
+            env=env, log=scratch / "pitest-positive.log", marker="BUILD SUCCESS")
+        print("PASS PIT positive: generic fixture meets the unchanged 75% mutation threshold")
+        negative_pom, _ = prepare_case(scratch, "pitest")
+        run(offline + ["-f", str(negative_pom), "clean", "test"],
+            env=env, log=scratch / "pitest-negative-test.log")
+        run(offline + ["-f", str(negative_pom), "-Pbaseline-pitest", pitest],
+            env=env, log=scratch / "pitest-negative.log", expected=1, marker="Mutation score")
+        print("PASS PIT negative: weak assertion rejected by the unchanged mutation threshold")
+    except Exception:
+        print(f"Failure evidence retained at {scratch}")
+        raise
+    else:
+        shutil.rmtree(scratch)
+        print("No deployment, publication, release, or consumer repository changes performed.")
+
+
+if __name__ == "__main__":
+    main()

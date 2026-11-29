@@ -1,0 +1,8 @@
+package dev.praml.negative;
+
+public class Broken {
+
+    public boolean compare(String left, String right) {
+        return left == right;
+    }
+}
