@@ -1,23 +1,15 @@
-# Experimental multi-module changed coverage (#10)
+# Coverage checks: historical experiment and current runner
 
-`scripts/coverage_multi.py` reuses the [single-root spike](../spikes/java25/coverage/README.md) and combines changed executable lines across explicitly listed, non-overlapping roots, weighted by line count. It is an experiment, **not a trusted or complete gate**. It does not change Maven gates or workflows. Run with Python 3.12+ and Git:
+## Historical `coverage_multi.py`
 
-```sh
-python3 scripts/coverage_multi.py --repo /path/to/repo --base BASE_SHA --head HEAD_SHA --manifest /path/to/modules.json
-```
+`scripts/coverage_multi.py` remains a standalone experiment that combines changed executable lines across explicitly listed, non-overlapping roots using line-count weighting. Its manifest supplies source roots and JaCoCo reports, with caller-asserted build commit and digest. It does not establish module inventory completeness, trusted build provenance, or report freshness/authenticity; semantic changes on non-executable lines can escape its measurement. Empty modules, deletions, generated sources, unusual layouts and attribution need review. A measured PASS is not approval, and N/A requires review. No workflow or gate should interpret this historical utility as the new CI runner.
 
-The JSON manifest is a nonempty array, with one entry per production root:
+## Current `ci_java.py`
 
-```json
-[{"source_root":"module/src/main/java","report":"/absolute/path/jacoco.xml","report_head":"full-build-commit-oid","report_sha256":"lowercase-report-sha256"}]
-```
+The reusable Java workflow uses `scripts/ci_java.py`, not `coverage_multi.py` as its end-to-end validator. The trusted policy is read from the base revision for normal runs; the repository's candidate fixture policy is explicitly supplied only by the candidate workflow. Before materializing/building the tested event commit, the runner rejects changes between base and head to POMs, Maven wrapper/configuration, or `.baseline/java.json`. This early reject keeps changed build/policy configuration from silently controlling the measurement; it is not a review or approval of such changes.
 
-Each report must be a flat per-module JaCoCo XML report for exactly that root. Exit codes: 0 = measured PASS, 1 = FAIL, 2 = ERROR, 3 = N/A requiring review. A measured PASS is not approval: non-executable changes can include semantic changes such as inlined constants, including when mixed with covered lines. A protected companion review/hold is still necessary. Empty modules, deletions, resources, generated sources, unusual layouts, and source/report attribution require explicit policy; do not omit modules merely to obtain a pass.
+The runner materializes regular tracked Git blobs for the exact head, verifies the reactor against the policy inventory, and performs a fresh isolated Maven clean verify with tests enabled and fresh local state. It validates current test reports and JaCoCo execution/report evidence, then independently regenerates JaCoCo XML from execution data and compiled classes and compares it with Maven's report. Coverage includes overall executable line and branch thresholds, changed executable lines measured against the merge base, and exact policy-listed security-critical Java files. Missing/unmapped/removed changed lines or no measurable changed denominator produce N/A requiring review; no applicable overall lines, absent required evidence, skips, failed tests, or inconsistent inventories are not treated as a pass. Scheduled same-commit runs have no changed comparison and report changed coverage N/A; critical coverage still applies when configured.
 
-## Blockers before adoption
+Applicability is explicit: conventional Java modules require their configured Surefire and/or Failsafe report suites; `pom` and resource-only modules may be N/A only when they contain no Java production/tests (resource modules must also have the expected resource artifact). The runner checks for unexpected reactor targets/classes and module inventory mismatch. This is not support for arbitrary source layouts or assurance that hostile project code reports honest tests; isolation and regeneration strengthen evidence but cannot attest to malicious project behavior.
 
-- The manifest, complete module inventory, root selection, target commit and checker must come from protected configuration, not the change under test. This tool cannot prove inventory completeness or detect a deliberately omitted module.
-- The supplied head and digest are assertions, not provenance. Even a correctly hashed stale or fabricated report labeled with the current head can pass. A trusted clean build must authenticate and bind the exact commit, build inputs, test execution, instrumentation and all report bytes. JaCoCo's missing/stale data and skipped tests can fail open in local builds; see [parent investigation](maven-parents.md). No trusted build integration is implemented here.
-- Same-key sources from extra roots or generated sources can be merged in a report without detection. Build configuration, coverage exclusions, module applicability and the 90% aggregation scope need owner-reviewed enforcement. This experiment uses repository-wide line weighting, not per-module thresholds.
-- Security-critical classification and >=95% line coverage are not defined or enforced. Owner-controlled scope and treatment of empty/missing reports are prerequisites. Overall 80% line/branch checks remain separate.
-- N/A is distinct from PASS, but the semantic review of non-executable changed lines is not automated. No production CI or consumer changes were made; #3's wider security and workflow requirements remain open.
+See [candidate workflow](ci-candidate.md) for invocation and [implementation report](implementation-report-3-10.md) for numeric evidence and tested outcomes. `coverage_multi.py` limitations above remain distinct; its caller-provided manifest/report assertions are not the evidence model of `ci_java.py`.

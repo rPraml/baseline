@@ -1,63 +1,11 @@
-# Candidate Maven SBOM / OSV check (issue #3)
+# Candidate security checks
 
-This is **partial, diagnostic implementation**, not a complete Verify gate or clearance. No workflow, coverage,
-formatter, publication, infrastructure, consumer or gate-policy changes are included. Run only trusted build code in
-an isolated, credential-free environment; Maven plugins and project extensions execute code. Protect the check,
-tool, dependencies, inputs and required status outside the PR's control before any CI use. Never feed it an SBOM
-supplied by an untrusted PR and call that a verified inventory.
+The reusable Java workflow runs security checks on the exact event commit using provider-controlled scripts from the reusable-workflow checkout (`job.workflow_sha`) and a project checkout without persisted credentials. The Java runner performs a fresh isolated Maven build and creates a temporary CycloneDX inventory plus per-module Maven dependency trees. It reconciles the inventory with resolved reactor dependencies, then checks dependency license identifiers against the protected project-specific allowlist and sends the temporary BOM to pinned OSV Scanner. The temporary BOM and dependency trees are build evidence, not release SBOMs; they are not published by this workflow. Unlisted, missing, or unrecognized dependency licenses require approval and are not guessed or implicitly allowed. Scanner findings block; scanner/configuration errors are errors, not clean results. Unscored CVEs are conservatively pending/blocked, not silently cleared or treated as harmless. No CVE exception policy is supplied by this check.
 
-## Reproduction
+This dependency inventory is not a complete inventory of all executed or shipped code. Maven build plugins, Maven extensions/toolchains, shaded or embedded code outside the resolved graph, and container images are not covered by the temporary dependency BOM/OSV check. In particular, this is not image scanning: Trivy image checks remain a separate requirement and are not represented as passing here. Release SBOM creation/binding, signatures and provenance are also outside this candidate workflow.
 
-On Linux amd64 with Java 25, Maven 4 and network access, in a clean checkout, generate an aggregate CycloneDX JSON
-from the actual project root with the pinned plugin (adjust the `-f` argument). For the repository's multi-module
-fixture, after its parent artifacts are installed locally:
+Gitleaks scans introduced commit history on PRs (including the tested merge) and history on main, using a temporary default configuration and empty ignore file; output is redacted. Formatter execution is compatibility-only, not security clearance. The workflow's separate clearance job remains blocking. Do not infer that these candidate jobs are required checks: owner decision #12 is still needed before required-check adoption, and formatter security clearance #9 still blocks promotion. No consumer branch protection or production adoption is configured here.
 
-```sh
-./mvnw -B -f fixtures/multi-module/pom.xml \
-  org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom \
-  -DoutputFormat=json -DoutputName=baseline-security-bom \
-  -DincludeTestScope=false -DincludeProvidedScope=true -DincludeRuntimeScope=true \
-  -DincludeCompileScope=true -DincludeSystemScope=true
-curl -fsSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
-printf '%s  %s\n' fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 osv-scanner | sha256sum -c -
-chmod +x osv-scanner
-python3 -B scripts/security_osv.py --scanner ./osv-scanner \
-  --sbom fixtures/multi-module/target/baseline-security-bom.json
-python3 -B -m unittest discover -s scripts -p test_security_osv.py -v
-python3 -B scripts/security_osv.py --scanner ./osv-scanner --sbom fixtures/security/vulnerable.cdx.json
-```
+The provider workflow/script revision and project policy are separate trust inputs: the reusable provider is checked out at `job.workflow_sha`; the Java runner reads the normal project policy from the Git base revision. Build/POM/wrapper/config/policy changes are rejected early for normal runs. Pull-request execution uses the detached event merge commit after verifying its base/head parents. Fresh isolated execution and regenerated reports reduce stale/forged evidence risks, but cannot attest that malicious project code honestly tests itself. No credentials are passed to Maven; the build has network access for dependency resolution and scanning, so isolation is not a claim that project code is benign.
 
-The last command deliberately fails: the synthetic fixture contains known-vulnerable Log4j. Keep the tool outside the
-checkout in actual use. The scanner binary is pinned to the official release digest in the script as well as above;
-other platforms/versions require a reviewed update. OSV requires network access. Generated SBOM and scanner output
-may reveal dependency details; treat as potentially sensitive and remove temporary PR artifacts. The wrapper copies the
-BOM into an isolated temporary directory, passes an empty scanner configuration and requests all vulnerabilities.
-It rejects malformed/empty inventories, unversioned/non-Maven component purls, scanner errors, invalid reports and
-any findings. Exit 1 means findings; exit 2 means error or unresolved clearance. Even no findings exits 2: owner
-policy for score authority/version and unscored findings and project-specific license allowlists remains unresolved.
-No finding suppression or exception mechanism is supplied. OSV's `--sbom` option is deprecated in 2.7.1; its
-replacement and supported SBOM naming must be revalidated on updates.
-
-## Limits and evidence
-
-The Maven invocation is an example, not trusted orchestration. The wrapper does not generate the BOM or bind it to a
-clean build. A fabricated, stale or incomplete but syntactically valid BOM can produce a no-findings diagnostic. The
-aggregate plugin output must be independently reconciled with each module's resolved transitive dependency graph,
-scopes, profiles, classifiers, embedded/shaded/native code and shipped artifacts. Test dependencies are excluded by
-the example; build plugins, toolchains and container images are not covered. The choice of deployment/build/test
-scope is not yet owner-approved. A release SBOM must be bound to the exact released bytes and published through a
-separately authorized release process; neither is implemented. No OSV result proves absence of vulnerabilities or
-feed completeness. All findings are conservatively blocked, not a final implementation of the CVSS >=7 threshold;
-no unscored finding is silently cleared.
-
-Local evidence: Maven 4.0.0-rc-7 / Azul Java 25 with CycloneDX plugin 2.9.1 produced a 1.6 aggregate of three
-components for `fixtures/multi-module` (about 3 seconds warm). OSV 2.7.1 scanned that BOM with no reported findings;
-the wrapper correctly returned 2, not clearance. OSV detected the synthetic Log4j 2.14.1 negative and the wrapper
-returned 1. Six Python tests cover valid/invalid inventory, digest mismatch, scanner/report errors, findings and
-unresolved no-findings. These checks do not demonstrate complete dependency resolution or exercise release SBOMs.
-
-Still required: Gitleaks and GitHub Secret Scanning where available, license allowlist/obligation review, image Trivy,
-CodeQL where available, signatures/provenance, protected trusted enforcement and the other applicable security profile
-checks. No license approval, image clearance, exceptions, independent review or human approval is implied. See the
-[security spike](../spikes/java25/security/README.md) for CVSS source ambiguity and historical image triage;
-Dependency-Track remains deferred. Hosted CI timing/cost and scanner feed freshness were not measured.
+Related: [candidate workflow](ci-candidate.md), [coverage experiment and current runner](coverage-experiment.md), and the [implementation report](implementation-report-3-10.md).

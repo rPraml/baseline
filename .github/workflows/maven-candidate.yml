@@ -47,20 +47,26 @@ jobs:
           sudo useradd --no-create-home --shell /usr/sbin/nologin baseline-build
       - name: Fresh verify, independent evidence and security checks
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+          EVENT_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           HEAD: ${{ github.sha }}
           CANDIDATE: ${{ inputs.candidate }}
           DEEP: ${{ inputs.deep }}
         run: |
           set -euo pipefail
+          reject() { echo "::error::Cannot bind checkout: $1"; exit 2; }
+          BASE=$EVENT_BASE
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            [[ "$(git -C project rev-parse HEAD^1)" == "$BASE" ]]
-            [[ "$(git -C project rev-parse HEAD^2)" == "$PR_HEAD" ]]
+            [[ "$GITHUB_BASE_REF" == main && "$GITHUB_REF" == refs/pull/*/merge ]] || reject 'expected main PR merge ref'
+            [[ "$(git -C project rev-parse HEAD^2)" == "$PR_HEAD" ]] || reject 'second parent is not the event PR head'
+            # GitHub can update the merge ref after the event payload's base SHA was recorded.
+            BASE=$(git -C project rev-parse HEAD^1)
+            git -C project merge-base --is-ancestor "$EVENT_BASE" "$BASE" || reject 'merge base is not descended from event base'
           else
-            [[ "$GITHUB_REF" == refs/heads/main && "$BASE" == "$HEAD" ]]
-            [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
+            [[ "$GITHUB_REF" == refs/heads/main && "$BASE" == "$HEAD" ]] || reject 'expected exact main commit'
+            [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || reject 'unsupported event'
           fi
+          printf 'Build %s against policy base %s\n' "$HEAD" "$BASE"
           args=()
           if [[ "$CANDIDATE" == true ]]; then
             [[ "$GITHUB_REPOSITORY" == rPraml/baseline ]]
