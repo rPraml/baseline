@@ -143,6 +143,20 @@ class SecurityOsvTest(unittest.TestCase):
             with self.subTest(vector=vector), self.assertRaisesRegex(ValueError, 'vector validation'):
                 gate.score_vectors([vector])
 
+    @unittest.skipUnless(os.environ.get('BASELINE_CVSS_MODULE'), 'pinned CVSS calculator not provisioned')
+    def test_real_scores_cross_warning_and_blocking_boundaries(self):
+        cases = (
+            ('AV:N/AC:H/PR:H/UI:R/S:U/C:L/I:L/A:L', 3.9, 'INFO', 0),
+            ('AV:N/AC:H/PR:N/UI:N/S:C/C:N/I:N/A:L', 4.0, 'WARNING', 0),
+            ('AV:N/AC:L/PR:H/UI:R/S:C/C:N/I:L/A:H', 6.9, 'WARNING', 0),
+            ('AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:H', 7.0, 'FAIL', 1),
+        )
+        for metrics, score, level, exit_code in cases:
+            with self.subTest(score=score), redirect_stdout(StringIO()) as output:
+                self.assertEqual(gate.evaluate(self.report([f'CVSS:3.1/{metrics}']), 1), (exit_code, 1))
+                self.assertTrue(output.getvalue().startswith(f'{level} OSV '))
+                self.assertIn(f'base score {score:.1f}', output.getvalue())
+
 
 if __name__ == '__main__':
     unittest.main()

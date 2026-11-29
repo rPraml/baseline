@@ -112,8 +112,8 @@ Count **finding rows**, not unique advisories: repeated versions, file locations
 For diagnostic prioritization, use the maximum populated numeric CVSS base score (`V2Score`, `V3Score`, `V40Score`)
 across all sources in each row, including a real zero. Record threshold disagreements, including across CVSS versions.
 Scoreless rows stay **unscored** regardless of severity label, status, vector-only data or a fix hint. This reproduces
-historical conservative counts; the authority/version selection for the production CVSS gate still needs owner
-approval. Use the distro tracker and binary/source package mapping for applicability and backports; a score on an
+historical conservative counts only. The [current Baseline policy](../../../profiles/security.md) uses the highest
+attributable CVSS v3.1 or v4 base score and does not treat v2 as a gate score. Use the distro tracker and binary/source package mapping for applicability and backports; a score on an
 upstream issue is not proof that the affected code is present. Do not substitute Trivy HIGH/CRITICAL for CVSS ≥7.0.
 
 `FixedVersion` is a **hint** from the advisory, not proof of what is installed, what can be installed on that branch,
