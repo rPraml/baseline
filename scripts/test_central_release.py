@@ -8,6 +8,7 @@ import tempfile
 from textwrap import dedent
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 import central_release as release
@@ -23,6 +24,36 @@ class CentralReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing scm/connection'):
             release.verify_payload(path, BytesIO(pom.replace(b'<connection>', b'<notConnection>')
                                                    .replace(b'</connection>', b'</notConnection>')))
+
+    def test_managed_dependency_requires_an_explicit_version_even_with_bom_import(self):
+        path = next(p for p in release.PAYLOAD if p.endswith('/baseline-parent-0.1.0.pom'))
+        pom = (release.ROOT / 'baseline-parent/pom.xml').read_bytes()
+        release.verify_payload(path, BytesIO(pom))
+        for replacement in (None, '', ' \n    '):
+            with self.subTest(version=replacement):
+                model = ET.fromstring(pom)
+                jupiter = next(dep for dep in model.findall('dependencyManagement/dependencies/dependency', release.NS)
+                               if dep.findtext('artifactId', namespaces=release.NS) == 'junit-jupiter')
+                version = jupiter.find('version', release.NS)
+                self.assertEqual(version.text, '${junit.version}')
+                if replacement is None:
+                    jupiter.remove(version)
+                else:
+                    version.text = replacement
+                message = f'{path}: missing dependency management version for org.junit.jupiter:junit-jupiter'
+                with self.assertRaisesRegex(ValueError, re.escape(message)):
+                    release.verify_payload(path, BytesIO(ET.tostring(model)))
+
+    def test_profile_managed_dependencies_are_checked_but_regular_dependencies_are_not(self):
+        path = next(p for p in release.PAYLOAD if p.endswith('/baseline-parent-0.1.0.pom'))
+        pom = (release.ROOT / 'baseline-parent/pom.xml').read_bytes()
+        dependency = (b'<dependencies><dependency><groupId>org.junit.jupiter</groupId>'
+                      b'<artifactId>junit-jupiter</artifactId></dependency></dependencies>')
+        profile = b'<profiles><profile><id>test</id>%s</profile></profiles></project>'
+        release.verify_payload(path, BytesIO(pom.replace(b'</project>', profile % dependency)))
+        managed = b'<dependencyManagement>' + dependency + b'</dependencyManagement>'
+        with self.assertRaisesRegex(ValueError, 'missing dependency management version for org.junit.jupiter:junit-jupiter'):
+            release.verify_payload(path, BytesIO(pom.replace(b'</project>', profile % managed)))
 
     def test_tamper_rejected_before_openpgp_verification(self):
         # Integration rehearsal separately validates real OpenPGP signatures and the Maven payload.

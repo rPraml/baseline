@@ -69,6 +69,14 @@ def verify_payload(path, data):
         need(value(field), f'{path}: missing {field}')
     for tag in ('repositories', 'pluginRepositories', 'distributionManagement'):
         need(not pom.findall(f'.//{tag}', NS), f'{path}: unexpected {tag}')
+    # Check declarations in the consumer POM itself, without resolving BOMs or inheritance.
+    managed_path = 'dependencyManagement/dependencies/dependency'
+    for location in (managed_path, f'profiles/profile/{managed_path}'):
+        for dependency in pom.findall(location, NS):
+            coordinate = ':'.join((dependency.findtext(field, namespaces=NS) or '').strip()
+                                  for field in ('groupId', 'artifactId'))
+            need((dependency.findtext('version', namespaces=NS) or '').strip(),
+                 f'{path}: missing dependency management version for {coordinate}')
     if artifact == ARTIFACTS[0]:
         need(value('properties/baseline.version') == VERSION, 'Checkstyle version differs from release')
     if artifact == ARTIFACTS[1]:

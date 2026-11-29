@@ -35,6 +35,8 @@ bash scripts/rehearse-central-release "$work/rehearsal"
 
 This builds twice from the same archived Git commit and explicit epoch timestamp, in separate empty Maven repositories.
 It checks the exact versioned **installed consumer POMs**, not `-build.pom` or the original Boot checkout relative path.
+Both the build and ZIP preflight require an explicit version on each dependency management entry, even when an imported
+BOM would supply it. Version properties such as `${junit.version}` are accepted.
 Standalone named Java and Boot fixtures verify against a staged file repository, a fresh Maven cache, and public
 Central for third-party dependencies. This exercises both parents, the inherited Checkstyle plugin dependency and
 consumer-selected Boot BOM/plugin version. The fixtures neither need credentials nor install the release products into
