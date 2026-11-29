@@ -104,4 +104,3 @@ def check(bom_bytes, trees, allowed):
     elif not denied:
         print(f'PASS dependency licenses: {len(external)} external Maven components match the allowlist')
     return not denied, len(components)
-EOF

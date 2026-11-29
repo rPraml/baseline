@@ -14,6 +14,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 from xml.parsers import expat
+from zipfile import BadZipFile, ZipFile
 
 from coverage_multi import coverage as jacoco
 import security_maven
@@ -144,8 +145,10 @@ def collect(project, policy, start, end, regenerate=None):
         evidence[str(path)] = hashlib.sha256(data).hexdigest()
         return data
 
-    expected_targets = {project / module / 'target' for module in policy['modules']}
-    need(set(project.rglob('target')) <= expected_targets, 'unexpected target directory outside reactor inventory')
+    # Maven 4's reactor-local dependency repository lives under .mvn/target.
+    expected_targets = {project / '.mvn/target', *(project / m / 'target' for m in policy['modules'])}
+    unexpected = sorted(str(p.relative_to(project)) for p in set(project.rglob('target')) - expected_targets)
+    need(not unexpected, f'unexpected target outside reactor inventory: {unexpected!r}')
     for module, suites in policy['modules'].items():
         target = Path(module) / 'target'
         classdir = plain_path(project, target / 'classes')
@@ -157,7 +160,12 @@ def collect(project, policy, start, end, regenerate=None):
                  and not any((project / target).glob('*-reports/TEST-*.xml')),
                  f'Java production/tests in no-Java module {module}')
             if suites == 'resources':
-                need(bool(list((project / target).glob('*.jar'))), f'missing resource module artifact: {module}')
+                jars = list((project / target).glob('*.jar'))
+                need(jars, f'missing resource module artifact: {module}')
+                for jar in jars:
+                    with ZipFile(plain_path(project, target / jar.name)) as artifact:
+                        need(not any(n.endswith('.class') for n in artifact.namelist()),
+                             f'compiled classes in resource module artifact: {module}')
             print(f'N/A {module}: {suites} (no Java to test)')
             continue
         for suite in sorted(SUITES):
@@ -391,6 +399,7 @@ if __name__ == '__main__':
     parser.add_argument('--isolated', action='store_true', help='run Maven as the dedicated baseline-build user (Ubuntu hosted runner)')
     try:
         sys.exit(main(parser.parse_args()))
-    except (OSError, ValueError, TypeError, ET.ParseError, expat.ExpatError, subprocess.SubprocessError, jacoco.InputError) as exc:
+    except (OSError, ValueError, TypeError, BadZipFile, ET.ParseError, expat.ExpatError,
+            subprocess.SubprocessError, jacoco.InputError) as exc:
         print(f'ERROR Java evidence: {exc}', file=sys.stderr)
         sys.exit(ERROR)
