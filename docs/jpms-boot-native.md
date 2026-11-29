@@ -1,5 +1,7 @@
 # JPMS / Spring Boot / Native Image compatibility: #19
 
+**Policy/status update:** [PR #21 finalization and pilot checklist](implementation-report-finalization.md) is authoritative for the approved 1.0 scope. Earlier phases below retain historical evidence, not current blockers: applications may use classpath/JPMS; PIT classpath and classpath AOT/native are approved; Ebean and optional formatter/Sonar work do not block Baseline. Trusted automated non-executable coverage N/A needs no per-case human approval. #11/#12 remain release prerequisites.
+
 **Current continuation:** [Spring Boot 4.2 migration/current-tool review](spring-boot-4.2-migration.md) and
 [updated implementation evidence](implementation-report-17-20.md). The 4.0.10 results below are historical.
 The earlier exception requests are deferred/withdrawn pending current stable-release JVM/AOT/native/PIT retests;

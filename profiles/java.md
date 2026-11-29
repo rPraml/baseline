@@ -13,7 +13,7 @@
 11. Release artifacts must be byte-identical for identical defined inputs, including an explicitly supplied, verified source Git commit timestamp (`-Dproject.build.outputTimestamp=<commit epoch seconds>`). Do not hard-code timestamps in shared POMs or add a plugin solely to discover them. Ordinary local builds need not be byte-identical; releases build once, verify and promote those exact artifacts.
 12. Versioned Baseline releases with automated update PRs.
 ## Static analysis (round 2)
-1. IntelliJ formatting violations fail the applicable gate. Eclipse JDT and Spotless are not used for Java formatting. Use pinned IntelliJ CLI or Docker; initially Docker in CI. Validate Java 25 support, idempotence, failure detection and runtime. Optimize distribution only if measurements justify it.
+1. IntelliJ code style remains standard; CI formatter execution is optional. If an owner enables a cleared formatter check, violations fail that configured check. Eclipse JDT and Spotless are not the Java standard. Do not execute the uncleared Qodana image in required CI; #9 is a separate security/update follow-up, not a 1.0 release blocker.
 2. Checkstyle limited to necessary non-overlapping conventions.
 3. SpotBugs and Find Security Bugs removed.
 4. Error Prone mandatory after compatibility validation.
@@ -27,16 +27,14 @@
 12. SLF4J, parameterized messages, no sensitive data.
 13. Targeted suppressions with documented rationale only.
 14. OpenRewrite on demand for migrations.
-15. SonarQube central analysis, self-hosted Community Build initially; owner-controlled off/advisory/required modes.
-Validate Maven 4, JDK 25, selected formatter, Lombok, Error Prone, NullAway, PIT and SonarQube together. Pin wrapper distribution and build plugin versions. Proposed generic and Spring Boot parents; validate BOM import and equivalent Boot build defaults without imposing application dependency versions.
+15. SonarQube is optional, not a Baseline 1.0 prerequisite. Preserve owner-controlled off/advisory/required modes, default off; required mode fails closed.
+Validate Maven 4, JDK 25, Lombok, Error Prone, NullAway and PIT together. Validate optional formatter/Sonar integration when enabled; they are not pilot or 1.0 prerequisites. Pin wrapper distribution and build plugin versions. Proposed generic and Spring Boot parents; validate BOM import and equivalent Boot build defaults without imposing application dependency versions.
 
-## JPMS (owner decision #19)
-- All new Java libraries and executable applications, including Spring Boot, must use explicit `module-info.java` and actual named-module execution where technically feasible. Existing projects are not subject to forced migration.
-- Choose stable module names, avoid split packages, export only API packages, and use qualified opens only for demonstrated reflection needs. Prefer `requires static` for compile-time-only tools/annotations; use transitive readability where exported API contracts require it. Automatic third-party modules are permitted after compatibility validation; document their stable names and any narrowly justified diagnostic suppression on the descriptor, not a global lint exclusion.
-- Surefire and Failsafe use their standard module-path detection. Assert production classes' named-module identity at runtime and include negative classpath-fallback/encapsulation controls; compiling a descriptor is insufficient. A Boot executable `java -jar` launch is classpath fallback, not JPMS compliance; provide a tested thin-JAR module-path launch instead.
-- The candidate parent uses standard Enforcer `requireFilesExist` in the file-activated `baseline-jpms` profile for conventional `src/main/java` projects. Existing projects may explicitly deactivate this profile during staged adoption (`-P!baseline-jpms`); this is not authorization for new projects to opt out. Nonstandard/generated source layouts need equivalent explicit descriptor enforcement and runtime controls. POM/resource-only artifacts are not executable Java modules.
-- Exceptions require a demonstrated technical blocker, documented scope and owner approval. Tool-specific classpath execution (including mutation/AOT/native tooling) must be reported distinctly; do not silently disable gates, weaken assertions, add blanket opens or claim native support without executable runtime tests. Coordinate Ebean enhancement/native validation with #14; current stable-release retests and remaining blockers are in [the coordinated report](../docs/implementation-report-17-20.md).
-- Scope compiler JVM exports/opens to requiring compiler tools (`-J`), never to application modules. Document each retained option in the POM and revalidate on JDK/compiler-tool upgrades.
+## JPMS (owner decision #19, revised 2026-11-29)
+- JPMS is optional for applications and recommended, not mandatory, for libraries. Preserve named-module tests for configurations that support them; do not reject approved classpath-based configurations.
+- Where named modules are used, choose stable names, avoid split packages, export only API packages and use qualified opens only for demonstrated reflection needs. Prefer `requires static` for compile-time-only tools/annotations.
+- PIT classpath execution is permitted; retain the >=75% mutation threshold and meaningful business tests. Classpath AOT/native pipelines are permitted. Any claimed native support requires tests of the actual executable runtime and negative controls. Report execution mode accurately; do not claim untested support.
+- Ebean #14 is an independent optional experiment, not a Baseline 1.0 or PR #21 blocker. Scope compiler JVM exports/opens to requiring compiler tools (`-J`), never application modules; document retained options and revalidate on upgrades.
 
 ## Java code style (round 8)
 - Four-space indentation, eight-space continuation indentation, 140-character right margin.
@@ -44,14 +42,14 @@ Validate Maven 4, JDK 25, selected formatter, Lombok, Error Prone, NullAway, PIT
 - When wrapping method parameters, use one parameter per line; when wrapping method chains, put each chained call on its own line.
 - Alphabetical imports, static imports in a separate final group; no wildcard imports, including static imports.
 - Reformat existing line breaks according to canonical rules rather than preserving them.
-- Formatter exceptions require documented justification.
+- Formatter exceptions require documented justification. IntelliJ style remains the standard; formatter enforcement in CI is optional, and uncleared Qodana must not run in required CI.
 - Use pinned IntelliJ version defaults for remaining settings. Verify actual formatter output with fixtures; enforce rules not reliably handled by formatter using minimal Checkstyle where feasible.
 
 ## Compatibility spike decisions (round 9)
 - Retain Maven 4; validate a supported alternative Central upload of the same verified artifacts.
 - Permit `-Xlint:all,-processing` only after positive and negative validation; retain `-Werror` and all other lint categories.
 - Superseded: use official JetBrains container images for IntelliJ formatting, preferably directly with a versioned wrapper and style configuration. Evaluate Qodana JVM Community for check/write, offline operation, Java 25 compatibility and idempotence. Do not package the full IntelliJ distribution ourselves. Publish a derived image only after explicit redistribution rights and security clearance are established; pin official image digests and automate updates. If unsuitable, seek owner decision before choosing another distribution.
-- SonarQube Community Build: main-only post-merge and nightly analysis; no PR analysis or false pass for skipped analysis.
-- Enforce PR changed-code coverage >=90% separately using JaCoCo and Git diff. PR N/A requires explicit justification and trusted human approval under #12; missing executable coverage is not N/A. Same-commit main/nightly builds have no changed-line comparison. Retain security-critical coverage >=95%.
+- SonarQube remains optional with explicit off/advisory/required modes; required mode fails closed and skipped analysis is never reported as passed.
+- Enforce PR changed-code coverage >=90% and security-critical coverage >=95%. Trusted automated evidence may establish N/A only for demonstrably non-executable changes; no per-case human approval is required. Missing/stale evidence, ambiguous mapping, or uncovered executable code blocks. Same-commit main/nightly builds have no changed-line comparison.
 - Update and triage security findings; only justified, scoped, expiring individual exceptions. Use the highest attributable CVSS 3.1/4 base score: 0–3.9 informational, 4.0–6.9 warning, >=7.0 blocking; unscored findings block pending documented manual assessment. Scanner errors block.
 - Superseded by the owner-approved container update policy: do not pin individual APT packages by default. Follow profiles/web.md; keep the IntelliJ distribution version and SHA-256 pinned and automate update proposals.

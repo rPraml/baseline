@@ -1,4 +1,4 @@
-name: Baseline PR validation (draft)
+name: Baseline Java PR validation
 
 on:
   pull_request:
@@ -16,8 +16,8 @@ jobs:
     uses: ./.github/workflows/maven-candidate.yml
     with:
       candidate: true
-      # Exercise the same PIT path as the schedule without merging the draft.
-      deep: ${{ github.event.pull_request.number == 16 }}
+      # Exercise mutation evidence as part of final parent validation; the threshold remains 75%.
+      deep: true
 
   compatibility:
     name: Parent compatibility and negative controls
@@ -42,11 +42,6 @@ jobs:
         run: |
           python3 -B scripts/verify-jpms.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
             --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence"
-      - name: Boot AOT named-module compatibility (no implicit exception)
-        if: ${{ !cancelled() }}
-        run: |
-          python3 -B scripts/probe-boot-aot-jpms.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
-            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence"
       - name: Actual Maven version range semantics
         if: ${{ !cancelled() }}
         run: |
@@ -61,29 +56,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  native-module:
-    name: Isolated GraalVM named-module build and runtime
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1
-        with:
-          java-version: '25'
-          distribution: graalvm-community
-          version: '25.6.5.1' # Current stable CE release; Java 25 baseline remains unchanged.
-          check-for-updates: false
-      - name: Build and execute the explicit module (not Boot/native certification)
-        run: |
-          export GRAALVM_HOME="$JAVA_HOME" TMPDIR="$RUNNER_TEMP"
-          java --version
-          native-image --version
-          bash spikes/jpms-native/run.sh
-
   boot-native:
-    name: Spring Boot current native build/runtime (no JPMS waiver)
+    name: Spring Boot native executable runtime
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -99,13 +73,7 @@ jobs:
       - name: Prepare installed parents with all ordinary tests
         run: |
           ./mvnw -B -ntp -Dmaven.repo.local="$RUNNER_TEMP/m2" clean install
-      - name: Attempt named-module Boot native compilation and actual execution
-        run: |
-          python3 -u -B scripts/probe-boot-native.py --mode named --java "$JAVA_HOME/bin/java" \
-            --native-image "$JAVA_HOME/bin/native-image" --maven "$PWD/mvnw" \
-            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/boot-native-evidence"
-      - name: Build and execute standard Boot native pipeline diagnostically (must not imply JPMS compliance)
-        if: ${{ !cancelled() }}
+      - name: Build and run supported classpath AOT/native pipeline and negative control
         run: |
           python3 -u -B scripts/probe-boot-native.py --mode classpath --java "$JAVA_HOME/bin/java" \
             --native-image "$JAVA_HOME/bin/native-image" --maven "$PWD/mvnw" \

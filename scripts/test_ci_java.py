@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 import ci_java as gate
@@ -203,17 +205,31 @@ class ChangedAndCriticalTest(unittest.TestCase):
             self.assertEqual(gate.threshold('boundary', 19, 20, 95), gate.PASS)
             self.assertEqual(gate.threshold('boundary', 18, 19, 95), gate.FAIL)
 
-    def test_inline_constant_only_and_mixed_both_hold(self):
+    def test_pure_nonexecutable_change_is_na_but_mixed_change_uses_executable_threshold(self):
         self.change(self.a, 'CONSTANT = 1', 'CONSTANT = 2')
         self.assertEqual(self.evaluate(self.commit()), gate.NA)
         self.change(self.b, 'return 1', 'return 2')
-        self.assertEqual(self.evaluate(self.commit()), gate.NA)
+        self.assertEqual(self.evaluate(self.commit()), gate.PASS)
 
-    def test_no_java_change_does_not_pass_pr(self):
+    def test_uncovered_changed_executable_line_fails(self):
+        self.change(self.a, 'return 1', 'return 2')
+        self.rows['a/src/main/java'][b'example/Example.java'][4] = (1, 0)
+        self.assertEqual(self.evaluate(self.commit()), gate.FAIL)
+
+    def test_deleted_critical_source_is_error_not_na(self):
+        (self.root / self.a).unlink()
+        with self.assertRaisesRegex(ValueError, 'critical source deleted'):
+            self.evaluate(self.commit())
+
+    def test_pure_line_removal_fails_not_na(self):
+        self.change(self.a, '    static final int CONSTANT = 1;\n', '')
+        self.assertEqual(self.evaluate(self.commit()), gate.FAIL)
+
+    def test_no_java_change_is_explicit_na(self):
         (self.root / 'README').write_text('non-Java change')
         self.assertEqual(self.evaluate(self.commit()), gate.NA)
 
-    def test_same_commit_in_comparison_mode_still_holds(self):
+    def test_same_commit_in_comparison_mode_is_explicit_na(self):
         self.assertEqual(self.evaluate(self.base), gate.NA)
 
     def test_same_commit_nightly_skips_only_changed_coverage(self):
@@ -226,12 +242,12 @@ class ChangedAndCriticalTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires identical base and head'):
             self.evaluate(self.commit(), no_changed_comparison=True)
 
-    def test_module_descriptor_is_nonexecutable_and_holds_even_with_covered_code(self):
+    def test_module_descriptor_is_nonexecutable_and_mixed_code_uses_threshold(self):
         descriptor = self.root / "a/src/main/java/module-info.java"
         descriptor.write_text("module example.a { exports example; }\n")
         self.assertEqual(self.evaluate(self.commit()), gate.NA)
         self.change(self.a, "return 1", "return 2")
-        self.assertEqual(self.evaluate(self.commit()), gate.NA)
+        self.assertEqual(self.evaluate(self.commit()), gate.PASS)
 
     def test_added_java_source_still_requires_mappings_and_coverage(self):
         source = self.root / "a/src/main/java/example/Other.java"
@@ -242,7 +258,7 @@ class ChangedAndCriticalTest(unittest.TestCase):
         self.rows["a/src/main/java"][b"example/Other.java"] = {2: (1, 0)}
         self.assertEqual(self.evaluate(head), gate.FAIL)
         self.rows["a/src/main/java"][b"example/Other.java"] = {2: (0, 1)}
-        self.assertEqual(self.evaluate(head), gate.NA)  # package line still needs trusted N/A review
+        self.assertEqual(self.evaluate(head), gate.PASS)
 
     def test_module_descriptor_cannot_hide_executable_rows_or_nested_sources(self):
         descriptor = self.root / "a/src/main/java/module-info.java"
@@ -261,6 +277,44 @@ class ChangedAndCriticalTest(unittest.TestCase):
         self.rows['b/src/main/java'].clear()
         with self.assertRaisesRegex(gate.jacoco.InputError, 'no matching JaCoCo source'):
             self.evaluate(self.commit())
+
+
+class AcceptedNaOutcomeTests(unittest.TestCase):
+    """Aggregation only; fresh-report, mapping and threshold guards are exercised above."""
+
+    def test_na_is_accepted_only_after_other_required_gates_pass(self):
+        cases = ((gate.PASS, gate.PASS, gate.PASS),
+                 (gate.FAIL, gate.PASS, gate.FAIL),
+                 (gate.PASS, gate.FAIL, gate.FAIL),
+                 (gate.ERROR, gate.PASS, gate.ERROR))
+        for security, mutation, expected in cases:
+            with self.subTest(security=security, mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                policy_file = root / "policy.json"
+                policy_file.write_text("{}")
+                args = SimpleNamespace(repo=root, head="1" * 40, base="2" * 40, build="unit",
+                                       candidate_policy=policy_file, no_changed_comparison=False,
+                                       isolated=False, scanner=Path("scanner"), deep=True)
+                git = Mock()
+                git.commit.side_effect = lambda ref: (args.head if ref in (args.head, "HEAD") else args.base).encode()
+                with contextlib.ExitStack() as stack:
+                    stack.enter_context(patch.object(gate.jacoco, "Git", return_value=git))
+                    stack.enter_context(patch.object(gate, "load_policy", return_value={"modules": {}}))
+                    stack.enter_context(patch.object(gate, "snapshot", return_value=[]))
+                    stack.enter_context(patch.object(gate, "reactor"))
+                    stack.enter_context(patch.object(gate, "run_maven", return_value=True))
+                    collect = stack.enter_context(patch.object(gate, "collect", return_value=({}, {}, False)))
+                    stack.enter_context(patch.object(gate, "rebuild_report", return_value=None))
+                    stack.enter_context(patch.object(gate, "coverage_gates", return_value=gate.NA))
+                    security_check = stack.enter_context(patch.object(gate, "security_gates", return_value=security))
+                    mutation_check = stack.enter_context(patch.object(gate, "mutation_gates", return_value=mutation))
+                    output = io.StringIO()
+                    stack.enter_context(contextlib.redirect_stdout(output))
+                    self.assertEqual(gate.main(args), expected)
+                    collect.assert_called_once()
+                    security_check.assert_called_once()
+                    mutation_check.assert_called_once()
+                    self.assertEqual("ACCEPTED N/A" in output.getvalue(), expected == gate.PASS)
 
 
 if __name__ == '__main__':

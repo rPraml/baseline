@@ -79,12 +79,18 @@ def main() -> None:
         shutil.copytree(ROOT / "fixtures/generic-positive", copied, ignore=shutil.ignore_patterns("target"))
         descriptor = copied / "src/main/java/module-info.java"
         descriptor.unlink()
-        run(mvn + ["-f", str(copied / "pom.xml"), "validate"], expected=1,
-            marker="RequireFilesExist")
+        # A separate no-descriptor configuration proves classpath consumers retain full business tests.
+        for name in ("ModuleRuntimeTest.java", "ModuleRuntimeIT.java"):
+            (copied / "src/test/java/dev/praml/fixture" / name).unlink()
+        run(mvn + ["-f", str(copied / "pom.xml"), "clean", "verify"],
+            marker="BUILD SUCCESS")
         shutil.copyfile(ROOT / "fixtures/generic-positive/src/main/java/module-info.java", descriptor)
+        for name in ("ModuleRuntimeTest.java", "ModuleRuntimeIT.java"):
+            shutil.copyfile(ROOT / "fixtures/generic-positive/src/test/java/dev/praml/fixture" / name,
+                            copied / "src/test/java/dev/praml/fixture" / name)
         run(mvn + ["-f", str(copied / "pom.xml"), "-Dsurefire.useModulePath=false", "clean", "test"],
             expected=1, marker="expected: <dev.praml.fixtures.generic> but was: <null>")
-        print("PASS parent controls: missing module descriptor and Surefire classpath fallback rejected")
+        print("PASS JPMS controls: classpath configuration runs business tests; named fixture rejects forced classpath fallback")
 
         boot = ROOT / "fixtures/spring-boot-positive/target/spring-boot-positive-0.1.0-SNAPSHOT.jar"
         libs = root / "libs"

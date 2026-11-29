@@ -17,6 +17,6 @@
 16. Scanner failures fail CI, no silent approval.
 17. SECURITY.md and confidential reporting channel mandatory.
 18. Automated security update PRs, approval after review and tests.
-Least privilege, no secrets in logs or source, separate trusted release credentials from untrusted builds. Issue #9 is separate and has no waiver; do not treat these decisions as authorizing one.
+Least privilege, no secrets in logs or source, separate trusted release credentials from untrusted builds. Issue #9 is a separate security/update follow-up, not a 1.0 release blocker; required CI does not execute its uncleared Qodana image. No image redistribution, cleared-image claim or security waiver follows from making formatter execution optional.
 
 Validate SBOM completeness, resolved transitive dependencies, OSV coverage and CVSS enforcement; scanner errors fail required checks.

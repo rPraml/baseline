@@ -1,36 +1,9 @@
-# ADR 001: named modules for new Java projects
+# ADR 001: JPMS adoption policy
 
-**Status:** accepted policy (owner decision #19); candidate implementation has unresolved compatibility blockers.
+**Status:** Accepted owner revision #19 (2026-11-29), superseding the earlier mandatory policy: JPMS is optional for applications and recommended, not mandatory, for libraries.
 
-## Context
+Earlier policy required explicit descriptors and named-module runtime for new Java projects. That requirement is withdrawn. Preserve named-module tests for supported configurations, but do not reject approved classpath configurations. Where JPMS is used, prefer stable module names, narrow exports and qualified opens justified by demonstrated reflection needs.
 
-A descriptor on disk does not prove named-module runtime. Earlier parents forced tests onto the classpath, and Boot's
-executable fat JAR also uses classpath loading. Strong boundaries must be demonstrated without weakening analysis,
-coverage, mutation, native-runtime or security gates. Existing projects must not be forced to migrate.
+PIT classpath execution is permitted; retain the >=75% mutation score with meaningful business tests. Classpath AOT/native pipelines are permitted; claims of native support require actual executable-runtime and negative tests. Ebean #14 is an independent optional experiment, not a Baseline 1.0 or PR #21 blocker.
 
-## Decision
-
-All new Java libraries and executable applications, including Spring Boot, use explicit JPMS descriptors and actual
-named-module execution where technically feasible. Choose stable names, avoid split packages, export narrow APIs and
-qualify only demonstrated reflective opens. Use standard Maven module-path detection and descriptor enforcement;
-assert production module identity and test rejected classpath fallback/encapsulation violations.
-
-Existing-project staged adoption is permitted without forced migration. A new-project exception needs a demonstrated
-technical blocker, documented scope and owner approval. Automatic third-party modules are permitted after validation;
-warning handling must be local and justified, not a global lint reduction.
-
-## Consequences and alternatives
-
-- The candidate parent uses standard Enforcer file checks for conventional source roots; custom source layouts need
-  equivalent enforcement. Merely adding an automatic module name to a library is not an explicit descriptor.
-- Boot's tested thin-JAR module launch is viable for JVM applications; its convenient `java -jar` form does not satisfy
-  named-runtime policy. This avoids a blanket Spring exception.
-- PIT's classpath minion and Boot AOT's generated split framework packages are demonstrated limitations of the tested
-  versions. Earlier classpath mutation/AOT/native exception requests are **deferred pending current stable-release retests**, not approved; gates remain blocked pending an
-  owner decision or supported solution. Minimal GraalVM named-module native runtime succeeds, but does not certify Boot.
-- Ebean enhancement, query beans, reflective entity access and native behavior must be coordinated with #14 Phase 2.
-- Keeping classpath defaults for all new projects would avoid integration work but conflicts with the owner decision.
-  Broad opens, relocated framework packages and custom Maven plugins are not adopted as speculative workarounds.
-
-See [canonical Java policy](../profiles/java.md), [compatibility findings](jpms-boot-native.md) and
-[verification/accounting](implementation-report-17-20.md). #9/#12 rollout blockers and human merge/release approval remain.
+Compatibility findings and historical evidence remain in [JPMS findings](jpms-boot-native.md) and [implementation report](implementation-report-17-20.md); those findings describe tested configurations, not unconditional policy blockers. Formatter #9 is a separate follow-up, not a release blocker. #11 Central USER_MANAGED validation/signatures/build-once promotion and #12 protected main, trusted checks and independent human approval remain release prerequisites. No consumer or protection changes are authorized here.

@@ -61,8 +61,8 @@ def main() -> int:
     (scratch / "runtime.log").write_text(runtime.stdout)
     if runtime.returncode:
         if "ResolutionException" in runtime.stdout and "contains package org.springframework." in runtime.stdout:
-            print("BLOCKED Boot AOT named runtime: generated framework packages overlap named Spring modules. "
-                  "Current-version compatibility remains blocked; no exception requested or granted.")
+            print("UNSUPPORTED selected named AOT configuration: generated framework packages overlap Spring modules. "
+                  "The approved classpath AOT/native pipeline is tested separately; this is not a Baseline blocker.")
         else:
             print("ERROR Boot AOT runtime failed for an unclassified reason")
         print(runtime.stdout)

@@ -12,13 +12,13 @@ permissions:
 
 jobs:
   sonar:
-    name: SonarQube (${{ vars.BASELINE_SONAR_MODE || 'advisory' }})
+    name: SonarQube (${{ vars.BASELINE_SONAR_MODE || 'off' }})
     if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      BASELINE_SONAR_MODE: ${{ vars.BASELINE_SONAR_MODE || 'advisory' }}
-    continue-on-error: ${{ vars.BASELINE_SONAR_MODE == '' || vars.BASELINE_SONAR_MODE == 'advisory' }}
+      BASELINE_SONAR_MODE: ${{ vars.BASELINE_SONAR_MODE || 'off' }}
+    continue-on-error: ${{ vars.BASELINE_SONAR_MODE == 'advisory' }}
     steps:
       - name: Select Sonar mode (owner configuration)
         id: mode

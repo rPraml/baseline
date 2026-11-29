@@ -46,11 +46,11 @@ def main(argv=None):
         print(f'ERROR Maven lifecycle: {exc}')
         status = 'ERROR'
     print(f'Elapsed: {time.monotonic() - start:.2f}s')
-    print('N/A SonarQube PR analysis: main-only post-merge/nightly; not run locally')
+    print('OFF optional SonarQube/formatter execution: not run by this Maven-only entrypoint')
     if args.mode != 'fast':
-        print('ERROR full Baseline Verify not established: formatter, trusted clean-build/test/report validation, '
-              'changed/security-critical coverage, security and license checks')
-        print('EXTERNAL BLOCKER #3/#9/#10/#11/#12 and independent human approval remain outside this local run')
+        print('INCOMPLETE full Verify: this Maven-only entrypoint does not collect trusted test/report, '
+              'changed/security-critical coverage, security or license evidence; use the required CI workflow')
+        print('REQUIRED CI evidence is distinct from release prerequisites #11/#12 and human release approval')
         if args.mode == 'deep':
             print('ERROR PIT execution not independently verified; inspect its report and run Deep against an '
                   'applicable Java module with mutation targets')

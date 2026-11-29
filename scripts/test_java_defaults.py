@@ -38,12 +38,14 @@ class JavaDefaultsTests(unittest.TestCase):
         self.assertTrue(all(arg.startswith("-J") for arg in access))
         self.assertIn("-Werror", args)
         self.assertFalse(self.parent.findall(".//m:useModulePath", NS))
+        self.assertEqual("75", self.parent.findtext(".//m:mutationThreshold", namespaces=NS))
+        self.assertEqual(["jpms-runtime"], [n.text for n in self.parent.findall(".//m:excludedGroups/m:param", NS)])
 
-    def test_descriptor_enforcement_uses_standard_enforcer(self):
-        profile = self.parent.find("./m:profiles/m:profile[m:id='baseline-jpms']", NS)
-        self.assertEqual("src/main/java", profile.findtext("./m:activation/m:file/m:exists", namespaces=NS))
-        self.assertEqual("${project.basedir}/src/main/java/module-info.java",
-                         profile.findtext(".//m:requireFilesExist/m:files/m:file", namespaces=NS))
+    def test_jpms_descriptor_is_recommended_not_enforced(self):
+        profiles = [p.findtext("m:id", namespaces=NS) for p in self.parent.findall("./m:profiles/m:profile", NS)]
+        self.assertNotIn("baseline-jpms", profiles)
+        self.assertNotIn("requireFilesExist", [node.tag.split("}")[-1]
+                                               for node in self.parent.findall(".//m:requireFilesExist", NS)])
 
     def test_positive_modules_have_no_split_production_packages(self):
         modules = [ROOT / "fixtures" / name for name in

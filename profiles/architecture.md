@@ -1,7 +1,7 @@
 # Architecture, documentation and agents (round 6)
 1. ADRs mandatory for significant architecture decisions.
 2. Proportionate arc42 documentation and C4 diagrams.
-3. KISS, SOLID, YAGNI, clear responsibilities. All new Java libraries and executable applications (including Spring Boot) use JPMS where technically feasible: explicit stable module names, narrow API exports, qualified reflective opens, and tested named-module execution. Existing projects are not forced to migrate. Exceptions need demonstrated technical blockers, documented scope and owner approval; see profiles/java.md.
+3. KISS, SOLID, YAGNI, clear responsibilities. JPMS is optional for applications and recommended, not mandatory, for libraries; retain named-module tests where supported. See profiles/java.md.
 4. Prefer modular monolith; justify microservices.
 5. Prefer constructor injection; no field injection.
 6. Versioned database migrations, e.g. Flyway.

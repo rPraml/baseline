@@ -302,43 +302,6 @@
     </build>
     <profiles>
         <profile>
-            <id>baseline-jpms</id>
-            <!-- Source-bearing projects default to JPMS; POM/resource-only projects are not Java modules.
-                 Existing projects may explicitly deactivate this profile during staged adoption; new projects
-                 need a demonstrated blocker and owner approval. See profiles/java.md. -->
-            <activation>
-                <file>
-                    <exists>src/main/java</exists>
-                </file>
-            </activation>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-enforcer-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>baseline-jpms-descriptor</id>
-                                <phase>validate</phase>
-                                <goals>
-                                    <goal>enforce</goal>
-                                </goals>
-                                <configuration>
-                                    <rules>
-                                        <requireFilesExist>
-                                            <files>
-                                                <file>${project.basedir}/src/main/java/module-info.java</file>
-                                            </files>
-                                        </requireFilesExist>
-                                    </rules>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-        <profile>
             <id>baseline-pitest</id>
             <build>
                 <plugins>
@@ -355,6 +318,11 @@
                         </dependencies>
                         <configuration>
                             <mutationThreshold>75</mutationThreshold>
+                            <!-- Named-runtime contract tests still run in Surefire/Failsafe. PIT mutates the same
+                                 production classes using all business tests on its owner-approved classpath. -->
+                            <excludedGroups>
+                                <param>jpms-runtime</param>
+                            </excludedGroups>
                             <failWhenNoMutations>true</failWhenNoMutations>
                             <outputFormats>
                                 <param>XML</param>

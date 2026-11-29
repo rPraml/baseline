@@ -240,7 +240,7 @@ def coverage_gates(git, base, head, policy, sources, *, no_changed_comparison=Fa
         print('Not applicable: changed coverage is not evaluated for same-commit main/nightly builds')
         return FAIL if critical == FAIL else PASS
     if base == head:
-        print('N/A changed coverage: no changed-line comparison; explicit justification and trusted human approval required (#12)')
+        print('N/A changed coverage: no Java changes to compare')
         return NA if critical != FAIL else FAIL
     common = git.merge_base(base, head)
     hit = total = unmapped = 0
@@ -258,12 +258,14 @@ def coverage_gates(git, base, head, policy, sources, *, no_changed_comparison=Fa
             # Added sources have no old blob; measure() already checks their complete changed-line scope.
             patch = git.run('diff', '--no-ext-diff', '--no-textconv', '--text', '--no-color', '-U0', old_oid, new_oid, '--')
             removed |= bool(re.search(rb'^@@ -[0-9]+(?:,[0-9]+)? \+[0-9]+,0 @@', patch, re.M))
+    if removed:
+        print('FAIL changed coverage: deleted Java scope or pure line removals cannot be classified as non-executable')
+        return FAIL
     changed = threshold('changed executable lines', hit, total, 90)
     if FAIL in (critical, changed):
         return FAIL
-    if unmapped or removed or changed == NA:
-        print(f'N/A unchecked changed Java scope: {unmapped} lines without instructions; deletion={removed}; '
-              'explicit justification and trusted human approval required (#12)')
+    if changed == NA:
+        print(f'N/A changed coverage: no changed executable Java lines ({unmapped} proven non-executable lines)')
         return NA
     return PASS
 
@@ -394,7 +396,12 @@ def main(args):
             mutation = mutation_gates(project, work, args, policy) if args.deep else PASS
             if ERROR in (result, security, mutation):
                 return ERROR
-            return FAIL if failed or FAIL in (result, security, mutation) else result
+            if failed or FAIL in (result, security, mutation):
+                return FAIL
+            if result == NA:
+                print('ACCEPTED N/A: changed coverage has no executable changed Java lines; all other gates passed')
+                return PASS
+            return PASS
         finally:
             if args.isolated:
                 subprocess.run(['sudo', '-n', 'chown', '-hR', f'{os.getuid()}:{os.getgid()}', str(work)], check=True)

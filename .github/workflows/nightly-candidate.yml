@@ -1,4 +1,4 @@
-name: Main and nightly checks (draft)
+name: Main and nightly Java checks
 
 on:
   push:
@@ -12,11 +12,11 @@ permissions:
 
 jobs:
   deep:
-    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' }}
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/maven-candidate.yml
     with:
       candidate: true
-      deep: true
+      deep: ${{ github.event_name != 'push' }}
 
   sonar:
     if: github.ref == 'refs/heads/main'

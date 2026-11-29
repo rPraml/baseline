@@ -1,6 +1,8 @@
 # Maven parent implementation and verification
 
-**Current follow-up:** [#17–#20 implementation and limitations](implementation-report-17-20.md) supersedes the original timestamp, exclusive-version and classpath-fixture descriptions below. Release timestamps are explicit; minimum-only ranges accept newer versions without certifying them. New Java/Boot fixtures are named modules. PIT and native compatibility are not cleared; #9/#12 remain rollout blockers. Historical verification records below describe PR #13, not the current branch.
+**Policy/status update:** [PR #21 finalization and pilot checklist](implementation-report-finalization.md) is authoritative for the approved 1.0 scope. Earlier phases below retain historical evidence, not current blockers: applications may use classpath/JPMS; PIT classpath and classpath AOT/native are approved; Ebean and optional formatter/Sonar work do not block Baseline. Trusted automated non-executable coverage N/A needs no per-case human approval. #11/#12 remain release prerequisites.
+
+**Current follow-up:** [#17–#20 implementation and limitations](implementation-report-17-20.md) supersedes the original timestamp, exclusive-version and classpath-fixture descriptions below. Release timestamps are explicit; minimum-only ranges accept newer versions without certifying them. New Java/Boot fixtures are named modules. The supported classpath PIT/native pipelines are approved; named JVM fixtures remain tested. #9 is an independent follow-up, while #11/#12 remain release prerequisites. Historical verification records below describe PR #13, not the current branch.
 
 Issue [#2](https://github.com/rPraml/baseline/issues/2), based on `main` after merged PR [#7](https://github.com/rPraml/baseline/pull/7).
 This is a **candidate implementation for review**, not an approved release or consumer rollout. Coordinates are
@@ -11,7 +13,7 @@ versioned at `0.1.0-SNAPSHOT` for fixtures; no artifact was deployed or publishe
 - `dev.praml:baseline-parent`: Maven consumer model 4.0.0; Maven 4.0.0-rc-7 / Java 25 enforcer; pinned build plugins;
   `-Xlint:all,-processing` and `-Werror`; Error Prone and NullAway in explicit JSpecify `@NullMarked` scopes;
   extensible annotation-processor path; Checkstyle, JUnit/Surefire/Failsafe, JaCoCo 80% line and branch checks,
-  explicitly supplied release output timestamp, source-bearing JPMS descriptor enforcement, and opt-in PIT profile with 75% threshold.
+  explicitly supplied release output timestamp, optional JPMS fixtures without mandatory descriptor enforcement, and opt-in PIT profile with 75% threshold.
 - `dev.praml:baseline-spring-boot-parent`: inherits the generic parent and manages the Boot Maven plugin version
   from consumer-required `spring-boot.version`. The consumer imports `spring-boot-dependencies` in its own
   dependencyManagement using that same property. This avoids Maven parent-model interpolation limitations and keeps

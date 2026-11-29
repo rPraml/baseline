@@ -60,7 +60,7 @@ def main():
         return completed.returncode, output
 
     try:
-        status, code = run(env.get('BASELINE_SONAR_MODE') or 'advisory', host,
+        status, code = run(env.get('BASELINE_SONAR_MODE') or 'off', host,
                            env.get('BASELINE_SONAR_PROJECT_KEY', ''), token, execute)
     except ValueError:
         status, code = 'ERROR — invalid Sonar configuration', 2

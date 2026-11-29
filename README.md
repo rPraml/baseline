@@ -15,6 +15,4 @@ notices remain applicable to tools and dependencies. Maven model 4.0.0 consumer 
 4.0.0-rc-7. The Spring Boot parent requires a consumer-selected BOM version and does not manage application
 libraries.
 
-Use `./mvnw clean install` to build the local reference reactor. Before wider parent adoption, resolve the explicit
-[release and gate blockers](docs/maven-parents.md), including formatter support/license, security/SBOM, CI,
-trusted changed/security-critical coverage, and Maven Central validation. No deploy or release action is configured.
+Use `./mvnw clean install` to build the local reference reactor. Before any release/adoption, satisfy security/SBOM, trusted coverage, Maven Central USER_MANAGED validation/signatures/build-once promotion, and protected-main/independent-approval prerequisites. Formatter #9 is a separate follow-up, not a release blocker. No deploy or release action is configured.

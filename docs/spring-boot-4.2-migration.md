@@ -1,5 +1,7 @@
 # Spring Boot 4.2.0 current-stable compatibility review
 
+**Policy/status update:** [PR #21 finalization and pilot checklist](implementation-report-finalization.md) is authoritative for the approved 1.0 scope. Earlier phases below retain historical evidence, not current blockers: applications may use classpath/JPMS; PIT classpath and classpath AOT/native are approved; Ebean and optional formatter/Sonar work do not block Baseline. Trusted automated non-executable coverage N/A needs no per-case human approval. #11/#12 remain release prerequisites.
+
 Reviewed **2026-11-29**, continuing PR #21. This supersedes the earlier 4.0.10 compatibility conclusions for current
 adoption decisions. **No JPMS exception is requested or granted while the current-release investigation is in progress.**
 Historical logs are not evidence that a newly released tool has the same limitation.
@@ -78,8 +80,9 @@ profile follows that configuration with pinned plugin 1.1.20, a 2 GiB heap and t
 
 `scripts/probe-boot-native.py` first runs ordinary `clean verify` **without skips**, then separately generates AOT and
 attempts native compilation. `--mode named` supplies the actual module path; `--mode classpath` diagnoses the documented
-Boot pipeline. Both run any produced executable and an invalid-configuration negative. An executable reporting an unnamed
-module leaves the probe **failing**—it is not a JPMS exception or passing compliance gate. Build/runtime logs are retained.
+Boot pipeline, which is now the default supported mode. Both run any produced executable and an invalid-configuration
+negative. Approved classpath execution passes those controls without requiring named identity; explicitly selecting the
+manual named mode still checks its narrower identity contract. Build/runtime logs are retained.
 
 Issue **#14** uses Ebean ORM 17.2.0, not “Ebean 14”. A clean scratch copy of its standalone spike, changing only
 Boot to 4.2.0, passed **three SQLite and three PostgreSQL Testcontainers JVM tests** (28.31 s wall), resolving Framework
