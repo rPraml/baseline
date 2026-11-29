@@ -4,7 +4,7 @@
 3. Mockito allowed; prefer real implementations.
 4. JaCoCo line coverage >=80%.
 5. Branch coverage >=80%.
-6. Changed-code coverage >=90%; N/A is permitted only with explicit justification and trusted human approval. Missing executable coverage is not N/A. Preserve protected enforcement for issue #12.
+6. Changed-code coverage >=90% on PRs; a PR result of N/A requires explicit justification and trusted human approval under #12. Missing executable coverage is not N/A. Changed-code coverage does not apply to main/nightly builds that verify a single commit without a comparison; all other coverage gates still apply.
 7. Security-critical line coverage >=95%.
 8. Coverage shortfall fails build.
 9. PIT mandatory on scheduled CI and before releases.
