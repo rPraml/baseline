@@ -1,0 +1,44 @@
+name: Maven candidate (not Baseline Verify)
+
+on:
+  workflow_call:
+    inputs:
+      deep:
+        description: Run the candidate PIT profile as well as clean verify
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  maven:
+    name: Untrusted Maven lifecycle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Clean verify (candidate only)
+        if: ${{ !inputs.deep }}
+        run: ./mvnw --batch-mode --no-transfer-progress clean verify
+      - name: Clean verify with candidate PIT profile
+        if: ${{ inputs.deep }}
+        run: ./mvnw --batch-mode --no-transfer-progress -Pbaseline-pitest clean verify
+
+  incomplete-gates:
+    name: Required trusted gates unavailable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail closed for incomplete Baseline Verify
+        run: |
+          echo '::error::Baseline Verify is incomplete: trusted test/report provenance and changed/security-critical coverage (#10); formatter security clearance (#9); security, license, and protected policy enforcement (#3/#12).'
+          echo 'Maven and PIT results are untrusted candidate results, not evidence of gate clearance.'
+          exit 1
