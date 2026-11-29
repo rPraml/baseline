@@ -4,6 +4,8 @@ All notable changes will be documented here. This project has not released a ver
 
 ## Unreleased
 
+- Coordinate #17–#20: explicit release timestamps, individually justified compiler JVM access, unbounded Java 25/Maven 4 minimums, and mandatory new-project JPMS policy with named Java/Boot fixtures. PIT named-runtime and Boot/native/Ebean compatibility remain blockers, not waived gates; see [evidence](docs/implementation-report-17-20.md).
+
 - Extend the pinned official IntelliJ formatter wrapper and shared scheme to XML; format repository POMs and XML
   configuration, with semantic preservation checks and Java/XML negative and idempotence fixtures.
 

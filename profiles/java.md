@@ -1,7 +1,7 @@
 # Java profile
 ## Build (round 1)
 1. Maven 4 after compatibility validation; Maven is backend default, Gradle allowed for Android or justified exceptions.
-2. Java 25 exclusively.
+2. Minimum Java 25; default compiler release 25, explicitly overridable by consumers. No artificial Java or Maven upper bounds. Java 25 LTS and the checksum-pinned Maven 4 wrapper remain the CI reference; accepting a newer version does not certify tool compatibility. The approved Maven 4.0.0-rc-7 is the current minimum until a newer minimum is owner-approved.
 3. Publish Maven artifacts to Maven Central.
 4. IntelliJ IDEA is the canonical Java formatter, using a versioned Baseline code-style XML.
 5. Four spaces.
@@ -10,7 +10,7 @@
 8. All relevant compiler warnings are errors.
 9. Lombok unrestricted.
 10. Each project manages its own dependency versions; Baseline manages build tooling. Spring Boot BOM version remains consumer-controlled; validate parent design.
-11. Aim for and verify byte-identical artifacts under defined build inputs.
+11. Release artifacts must be byte-identical for identical defined inputs, including an explicitly supplied, verified source Git commit timestamp (`-Dproject.build.outputTimestamp=<commit epoch seconds>`). Do not hard-code timestamps in shared POMs or add a plugin solely to discover them. Ordinary local builds need not be byte-identical; releases build once, verify and promote those exact artifacts.
 12. Versioned Baseline releases with automated update PRs.
 ## Static analysis (round 2)
 1. IntelliJ formatting violations fail the applicable gate. Eclipse JDT and Spotless are not used for Java formatting. Use pinned IntelliJ CLI or Docker; initially Docker in CI. Validate Java 25 support, idempotence, failure detection and runtime. Optimize distribution only if measurements justify it.
@@ -29,6 +29,14 @@
 14. OpenRewrite on demand for migrations.
 15. SonarQube central analysis, self-hosted Community Build initially; owner-controlled off/advisory/required modes.
 Validate Maven 4, JDK 25, selected formatter, Lombok, Error Prone, NullAway, PIT and SonarQube together. Pin wrapper distribution and build plugin versions. Proposed generic and Spring Boot parents; validate BOM import and equivalent Boot build defaults without imposing application dependency versions.
+
+## JPMS (owner decision #19)
+- All new Java libraries and executable applications, including Spring Boot, must use explicit `module-info.java` and actual named-module execution where technically feasible. Existing projects are not subject to forced migration.
+- Choose stable module names, avoid split packages, export only API packages, and use qualified opens only for demonstrated reflection needs. Prefer `requires static` for compile-time-only tools/annotations; use transitive readability where exported API contracts require it. Automatic third-party modules are permitted after compatibility validation; document their stable names and any narrowly justified diagnostic suppression on the descriptor, not a global lint exclusion.
+- Surefire and Failsafe use their standard module-path detection. Assert production classes' named-module identity at runtime and include negative classpath-fallback/encapsulation controls; compiling a descriptor is insufficient. A Boot executable `java -jar` launch is classpath fallback, not JPMS compliance; provide a tested thin-JAR module-path launch instead.
+- The candidate parent uses standard Enforcer `requireFilesExist` in the file-activated `baseline-jpms` profile for conventional `src/main/java` projects. Existing projects may explicitly deactivate this profile during staged adoption (`-P!baseline-jpms`); this is not authorization for new projects to opt out. Nonstandard/generated source layouts need equivalent explicit descriptor enforcement and runtime controls. POM/resource-only artifacts are not executable Java modules.
+- Exceptions require a demonstrated technical blocker, documented scope and owner approval. Tool-specific classpath execution (including mutation/AOT/native tooling) must be reported distinctly; do not silently disable gates, weaken assertions, add blanket opens or claim native support without executable runtime tests. Coordinate Ebean enhancement/native validation with #14; current blockers and approval requests are in [the coordinated report](../docs/implementation-report-17-20.md).
+- Scope compiler JVM exports/opens to requiring compiler tools (`-J`), never to application modules. Document each retained option in the POM and revalidate on JDK/compiler-tool upgrades.
 
 ## Java code style (round 8)
 - Four-space indentation, eight-space continuation indentation, 140-character right margin.

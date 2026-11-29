@@ -1,4 +1,4 @@
-package dev.praml.fixture;
+package dev.praml.fixture.processor;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -11,9 +11,12 @@ import javax.lang.model.SourceVersion;
 import javax.lang.model.element.TypeElement;
 import javax.tools.JavaFileObject;
 
-@SupportedAnnotationTypes("dev.praml.fixture.GenerateMarker")
+@SupportedAnnotationTypes("dev.praml.fixture.processor.GenerateMarker")
 @SupportedSourceVersion(SourceVersion.RELEASE_25)
 public final class MarkerProcessor extends AbstractProcessor {
+
+    public MarkerProcessor() {
+    }
 
     @Override
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnvironment) {

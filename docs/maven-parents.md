@@ -1,5 +1,7 @@
 # Maven parent implementation and verification
 
+**Current follow-up:** [#17–#20 implementation and limitations](implementation-report-17-20.md) supersedes the original timestamp, exclusive-version and classpath-fixture descriptions below. Release timestamps are explicit; minimum-only ranges accept newer versions without certifying them. New Java/Boot fixtures are named modules. PIT and native compatibility are not cleared; #9/#12 remain rollout blockers. Historical verification records below describe PR #13, not the current branch.
+
 Issue [#2](https://github.com/rPraml/baseline/issues/2), based on `main` after merged PR [#7](https://github.com/rPraml/baseline/pull/7).
 This is a **candidate implementation for review**, not an approved release or consumer rollout. Coordinates are
 versioned at `0.1.0-SNAPSHOT` for fixtures; no artifact was deployed or published.
@@ -9,7 +11,7 @@ versioned at `0.1.0-SNAPSHOT` for fixtures; no artifact was deployed or publishe
 - `dev.praml:baseline-parent`: Maven consumer model 4.0.0; Maven 4.0.0-rc-7 / Java 25 enforcer; pinned build plugins;
   `-Xlint:all,-processing` and `-Werror`; Error Prone and NullAway in explicit JSpecify `@NullMarked` scopes;
   extensible annotation-processor path; Checkstyle, JUnit/Surefire/Failsafe, JaCoCo 80% line and branch checks,
-  reproducible output timestamp, and opt-in PIT profile with 75% threshold.
+  explicitly supplied release output timestamp, source-bearing JPMS descriptor enforcement, and opt-in PIT profile with 75% threshold.
 - `dev.praml:baseline-spring-boot-parent`: inherits the generic parent and manages the Boot Maven plugin version
   from consumer-required `spring-boot.version`. The consumer imports `spring-boot-dependencies` in its own
   dependencyManagement using that same property. This avoids Maven parent-model interpolation limitations and keeps
@@ -48,8 +50,7 @@ python3 -B scripts/verify-fixtures.py \
 ```
 
 The verifier uses an empty temporary Maven settings file (no private mirror/credentials), a caller-specified local
-repository, a successful online reactor `clean install`, then a second **offline clean install**. It compares all five
-produced fixture/config JAR hashes byte-for-byte. It builds isolated installed-parent positive consumers, creates
+repository, an ordinary reactor `clean install` without a timestamp override, then two clean installs with the same explicitly verified HEAD commit timestamp. It compares all five timestamped fixture/config JAR hashes byte-for-byte. It builds isolated installed-parent positive consumers, creates
 external consumers for each negative control and asserts both the nonzero result and a diagnostic marker, then
 checks Spring Boot's effective POM and PIT positive/negative fixtures. Scratch logs
 are deleted on success and retained if any assertion fails. Maven writes `target/` under this checkout; these are

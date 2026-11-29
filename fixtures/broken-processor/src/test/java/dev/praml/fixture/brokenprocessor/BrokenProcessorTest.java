@@ -1,4 +1,4 @@
-package dev.praml.fixture;
+package dev.praml.fixture.brokenprocessor;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;

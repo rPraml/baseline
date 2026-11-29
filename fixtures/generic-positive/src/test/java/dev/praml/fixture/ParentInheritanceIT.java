@@ -8,6 +8,7 @@ class ParentInheritanceIT {
 
     @Test
     void generatedProcessorApiSurvivesIntegrationTestCompile() {
+        assertEquals("dev.praml.fixtures.generic", Service.class.getModule().getName());
         assertEquals("generated", GeneratedMarker.value());
     }
 }

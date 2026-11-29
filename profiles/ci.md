@@ -15,7 +15,7 @@
 14. Aim for PR gates under ten minutes; separate expensive checks.
 15. Nightly full builds with extended checks.
 16. Human release approval, then fully automated.
-17. Build once, verify and publish exact same artifacts.
+17. Build once, verify and publish exact same artifacts. Release automation verifies the source commit and explicitly supplies its Git commit timestamp via `-Dproject.build.outputTimestamp=<epoch seconds>`. Reproducibility requires identical release inputs and timestamp, not a shared fixed date; ordinary local builds need no timestamp override. Do not rebuild at promotion/publication.
 18. Test, coverage and analysis reports as CI artifacts and PR summaries.
 19. Automatic test deployment, human approval for production.
 20. Every substantial change linked to an issue.

@@ -10,7 +10,6 @@
     <name>Baseline build and reference fixtures</name>
     <description>Local reactor for Baseline Maven parent integration tests.</description>
     <properties>
-        <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>

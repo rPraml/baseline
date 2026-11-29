@@ -1,4 +1,4 @@
-package dev.praml.fixture;
+package dev.praml.fixture.processor;
 
 import java.io.IOException;
 import java.io.StringWriter;

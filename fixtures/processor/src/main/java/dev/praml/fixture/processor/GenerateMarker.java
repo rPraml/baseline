@@ -1,4 +1,4 @@
-package dev.praml.fixture;
+package dev.praml.fixture.processor;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
