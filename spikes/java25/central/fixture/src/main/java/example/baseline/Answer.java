@@ -1,6 +1,8 @@
 package example.baseline;
 
-/** Synthetic API for the Central loopback fixture. */
+/**
+ * Synthetic API for the Central loopback fixture.
+ */
 public final class Answer {
     private Answer() {
     }
