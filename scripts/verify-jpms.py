@@ -11,6 +11,8 @@ import tempfile
 import time
 from zipfile import ZipFile
 
+from java_fixture_versions import require_current_boot_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -87,6 +89,7 @@ def main() -> None:
         boot = ROOT / "fixtures/spring-boot-positive/target/spring-boot-positive-0.1.0-SNAPSHOT.jar"
         libs = root / "libs"
         libs.mkdir()
+        require_current_boot_archive(boot)
         with ZipFile(boot) as archive:
             for name in archive.namelist():
                 if name.startswith("BOOT-INF/lib/") and name.endswith(".jar"):

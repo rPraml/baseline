@@ -1,5 +1,11 @@
 # JPMS / Spring Boot / Native Image compatibility: #19
 
+**Current continuation:** [Spring Boot 4.2 migration/current-tool review](spring-boot-4.2-migration.md) and
+[updated implementation evidence](implementation-report-17-20.md). The 4.0.10 results below are historical.
+The earlier exception requests are deferred/withdrawn pending current stable-release JVM/AOT/native/PIT retests;
+no exception is being introduced. Boot 4.2 named JVM execution passes locally; its named AOT startup still exhibits
+split framework packages. Native executable and full gate results must be read from the updated record, not inferred.
+
 ## Demonstrated JVM behavior
 
 - Java 25.0.5.1 / Maven 4.0.0-rc-7 compile explicit generic, processor and multi-module descriptors with
@@ -40,7 +46,7 @@ The generic production module identity is then null. The named-runtime assertion
 but fail in PIT **before mutation**, producing `2 tests did not pass without mutation`.
 No assertions, tests, mutation thresholds or required workflows have been removed to conceal this failure.
 
-**Owner decision required:** approve a narrowly scoped classpath-only execution exception for PIT while retaining
+**Historical request, deferred during the current-release retest:** approve a narrowly scoped classpath-only execution exception for PIT while retaining
 mandatory named-module JVM tests and the unchanged mutation threshold, or require a demonstrated supported named-module
 mutation solution/tool upgrade. The current PR does not grant either exception or release/adoption clearance.
 The weak-assertion PIT negative is still exercised separately; a negative failing correctly cannot make the positive pass.
@@ -58,7 +64,7 @@ Reproduce after the normal reactor build with `scripts/probe-boot-aot-jpms.py` u
 on the demonstrated blocker; the hosted job does not suppress that result. No automatic patch-module rewriting,
 framework package relocation or custom plugin is proposed.
 
-**Owner approval requested:** a scoped Boot AOT/native classpath-pipeline exception while retaining mandatory named
+**Historical request, deferred during the current-release retest:** a scoped Boot AOT/native classpath-pipeline exception while retaining mandatory named
 JVM execution, or defer native Boot adoption pending a supported modular AOT solution. A successful generation task
 is not named-module or native runtime compatibility. Actual Boot native executable behavior still needs validation;
 this evidence alone does not authorize an exception or establish that all possible integrations are impossible.

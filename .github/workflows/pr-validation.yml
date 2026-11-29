@@ -73,6 +73,7 @@ jobs:
         with:
           java-version: '25'
           distribution: graalvm-community
+          version: '25.6.5.1' # Current stable CE release; Java 25 baseline remains unchanged.
           check-for-updates: false
       - name: Build and execute the explicit module (not Boot/native certification)
         run: |
@@ -80,6 +81,42 @@ jobs:
           java --version
           native-image --version
           bash spikes/jpms-native/run.sh
+
+  boot-native:
+    name: Spring Boot current native build/runtime (no JPMS waiver)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+          version: '25.6.5.1' # Current stable CE release, not the older jdk-* tag selection.
+          check-for-updates: false
+      - name: Prepare installed parents with all ordinary tests
+        run: |
+          ./mvnw -B -ntp -Dmaven.repo.local="$RUNNER_TEMP/m2" clean install
+      - name: Attempt named-module Boot native compilation and actual execution
+        run: |
+          python3 -u -B scripts/probe-boot-native.py --mode named --java "$JAVA_HOME/bin/java" \
+            --native-image "$JAVA_HOME/bin/native-image" --maven "$PWD/mvnw" \
+            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/boot-native-evidence"
+      - name: Build and execute standard Boot native pipeline diagnostically (must not imply JPMS compliance)
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -u -B scripts/probe-boot-native.py --mode classpath --java "$JAVA_HOME/bin/java" \
+            --native-image "$JAVA_HOME/bin/native-image" --maven "$PWD/mvnw" \
+            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/boot-native-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: boot-native-runtime-logs
+          path: ${{ runner.temp }}/boot-native-evidence/**/*.log
+          if-no-files-found: error
+          retention-days: 7
 
   regression:
     name: Script regression tests

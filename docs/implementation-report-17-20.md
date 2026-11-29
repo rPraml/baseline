@@ -1,5 +1,29 @@
 # Coordinated parent follow-up: #17, #18, #19, #20
 
+## Current steering continuation: Spring Boot 4.2.0 (2026-11-29)
+
+The owner requested current stable-release retests **before** any JPMS exception request. Earlier exception requests
+below are historical and deferred/withdrawn; no exception or gate waiver is introduced. See the
+[official migration review and current tool matrix](spring-boot-4.2-migration.md). Boot reference/BOM/plugin is now 4.2.0
+with Framework 7.1.0; generic JUnit is 6.1.3. PIT 1.30.2/plugin 1.2.3, Error Prone, NullAway, Lombok and JaCoCo were checked
+against current upstream releases and remain current. Native Build Tools 1.1.20 and GraalVM CE 25.6.5.1 are the current
+stable native test candidates. Security-inventory plugins advance to CycloneDX 2.9.3 and Dependency Plugin 3.11.0 without
+changing any policy or threshold. The shared Boot parent still does not impose an application BOM version.
+
+Local current-release controls: ordinary reactor build 40.08 s; two explicit-timestamp clean installs 36.83/35.58 s,
+five JARs identical and eight tests, no skips. Named-module JVM/Boot/encapsulation controls passed (31.32 s). Boot 4.2
+AOT generation passed (17.13 s), but actual named AOT startup still fails with generated split framework packages.
+PIT with JUnit 6.1.3 and the correctly enabled plugin profile still fails the named assertions before mutation
+(11.05 s); no newer stable PIT/plugin exists. The initial delegated missing-plugin result was an invocation error,
+not a JUnit incompatibility. Configured Python regression: 69 tests passed (7.76 s).
+
+Native build/runtime and hosted full security/license/reproducibility repeats are pending for this continuation;
+no unsupported result is credited. The fixture-only native diagnostic has no skip flags, attempts named native input
+and the documented classpath pipeline separately, runs any resulting executable, and rejects unnamed execution as
+JPMS compliance. Ebean #14 is coordinated separately with no sibling/consumer changes. #9/#12 remain active.
+
+The records below describe the earlier implementation and must not be read as current-version certification.
+
 Candidate implementation from merged main `9880b018` in a fresh worktree. **Not release/adoption ready.**
 #19 has unresolved mutation and Boot/native/Ebean validation; this report requests owner decisions, not waivers.
 Formatter/security #9 and protected rollout #12 remain active. No consumer changes, merge, deployment or publication.

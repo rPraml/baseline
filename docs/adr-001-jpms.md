@@ -26,7 +26,7 @@ warning handling must be local and justified, not a global lint reduction.
 - Boot's tested thin-JAR module launch is viable for JVM applications; its convenient `java -jar` form does not satisfy
   named-runtime policy. This avoids a blanket Spring exception.
 - PIT's classpath minion and Boot AOT's generated split framework packages are demonstrated limitations of the tested
-  versions. Classpath mutation/AOT/native exceptions are requested, **not approved**; gates remain blocked pending an
+  versions. Earlier classpath mutation/AOT/native exception requests are **deferred pending current stable-release retests**, not approved; gates remain blocked pending an
   owner decision or supported solution. Minimal GraalVM named-module native runtime succeeds, but does not certify Boot.
 - Ebean enhancement, query beans, reflective entity access and native behavior must be coordinated with #14 Phase 2.
 - Keeping classpath defaults for all new projects would avoid integration work but conflicts with the owner decision.

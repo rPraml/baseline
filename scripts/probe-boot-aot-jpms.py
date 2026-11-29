@@ -11,6 +11,8 @@ import tempfile
 import time
 from zipfile import ZipFile
 
+from java_fixture_versions import boot_version, require_current_boot_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -34,7 +36,7 @@ def main() -> int:
            "JAVA_TOOL_OPTIONS": f"-Djava.io.tmpdir={work} -XX:-UsePerfData"}
     command = [str(args.maven.resolve(strict=True)), "-B", "-ntp", "-gs", str(settings), "-s", str(settings),
                f"-Dmaven.repo.local={args.repository.resolve()}", "-f", str(project / "pom.xml"),
-               "clean", "compile", "org.springframework.boot:spring-boot-maven-plugin:4.0.10:process-aot"]
+               "clean", "compile", f"org.springframework.boot:spring-boot-maven-plugin:{boot_version()}:process-aot"]
     started = time.monotonic()
     build = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     (scratch / "generation.log").write_text(build.stdout)
@@ -45,6 +47,7 @@ def main() -> int:
     libs = scratch / "libs"
     libs.mkdir()
     boot = ROOT / "fixtures/spring-boot-positive/target/spring-boot-positive-0.1.0-SNAPSHOT.jar"
+    require_current_boot_archive(boot)
     with ZipFile(boot) as archive:
         for name in archive.namelist():
             if name.startswith("BOOT-INF/lib/") and name.endswith(".jar"):
@@ -59,7 +62,7 @@ def main() -> int:
     if runtime.returncode:
         if "ResolutionException" in runtime.stdout and "contains package org.springframework." in runtime.stdout:
             print("BLOCKED Boot AOT named runtime: generated framework packages overlap named Spring modules. "
-                  "Owner decision required; no classpath/native exception granted.")
+                  "Current-version compatibility remains blocked; no exception requested or granted.")
         else:
             print("ERROR Boot AOT runtime failed for an unclassified reason")
         print(runtime.stdout)

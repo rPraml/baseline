@@ -13,8 +13,8 @@ EVIDENCE = Path(__file__).with_name('maven-license-evidence.json')
 BOM = 'target/baseline-security-bom.json'
 TREE = 'target/baseline-dependencies.json'
 GOALS = [
-    'org.apache.maven.plugins:maven-dependency-plugin:3.9.0:tree',
-    'org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom',
+    'org.apache.maven.plugins:maven-dependency-plugin:3.11.0:tree',
+    'org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom',
     '-DoutputType=json', f'-DoutputFile={TREE}', '-DoutputFormat=json',
     '-DoutputName=baseline-security-bom', '-DincludeBomSerialNumber=false',
     '-DincludeCompileScope=true', '-DincludeProvidedScope=true', '-DincludeRuntimeScope=true',

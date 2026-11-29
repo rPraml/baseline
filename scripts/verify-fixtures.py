@@ -13,6 +13,8 @@ import time
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
+from java_fixture_versions import boot_version, pit_version
+
 ROOT = Path(__file__).resolve().parents[1]
 NEGATIVE = ROOT / "fixtures/negative"
 CASES = {
@@ -175,7 +177,7 @@ def main() -> None:
             shutil.copytree(ROOT / "fixtures" / module, project, ignore=shutil.ignore_patterns("target"))
             output = run(offline + ["-f", str(project / "pom.xml"), "clean", "verify"],
                          env=env, log=scratch / f"installed-{module}.log")
-            if module == "spring-boot-positive" and "spring-boot:4.0.10:repackage" not in output:
+            if module == "spring-boot-positive" and f"spring-boot:{boot_version()}:repackage" not in output:
                 raise RuntimeError("Installed Spring parent did not run the consumer-selected Boot repackage")
             print(f"PASS installed consumer/{module}: isolated clean verify using local parent POMs")
 
@@ -223,19 +225,19 @@ def main() -> None:
         dependencies = model.findall("./m:dependencyManagement/m:dependencies/m:dependency", ns)
         if not any(dep.findtext("m:groupId", namespaces=ns) == "org.springframework.boot"
                    and dep.findtext("m:artifactId", namespaces=ns) == "spring-boot-starter"
-                   and dep.findtext("m:version", namespaces=ns) == "4.0.10" for dep in dependencies):
-            raise RuntimeError("Effective BOM did not manage spring-boot-starter at 4.0.10")
+                   and dep.findtext("m:version", namespaces=ns) == boot_version() for dep in dependencies):
+            raise RuntimeError(f"Effective BOM did not manage spring-boot-starter at {boot_version()}")
         plugins = model.findall("./m:build/m:plugins/m:plugin", ns)
         boot = next((p for p in plugins if p.findtext("m:artifactId", namespaces=ns) == "spring-boot-maven-plugin"), None)
-        if boot is None or boot.findtext("m:version", namespaces=ns) != "4.0.10" or not any(
+        if boot is None or boot.findtext("m:version", namespaces=ns) != boot_version() or not any(
             goal.text == "repackage" for goal in boot.findall("./m:executions/m:execution/m:goals/m:goal", ns)
         ):
             raise RuntimeError("Effective Boot plugin version or repackage execution missing")
         if not any(p.findtext("m:artifactId", namespaces=ns) == "maven-compiler-plugin" for p in plugins):
             raise RuntimeError("Effective compiler plugin missing")
-        print("PASS Spring Boot effective POM: consumer-selected Boot 4.0.10 and inherited plugin defaults")
+        print(f"PASS Spring Boot effective POM: consumer-selected Boot {boot_version()} and inherited plugin defaults")
 
-        pitest = "org.pitest:pitest-maven:1.30.2:mutationCoverage"
+        pitest = f"org.pitest:pitest-maven:{pit_version()}:mutationCoverage"
         positive_pom = ROOT / "fixtures/generic-positive/pom.xml"
         pit_failure = None
         try:
