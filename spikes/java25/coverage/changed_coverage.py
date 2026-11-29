@@ -273,6 +273,15 @@ def measure(git, merge_base, head, root, sources):
         if not ranges:
             continue
         key = path[len(prefix):]
+        if key == b"module-info.java":
+            # A successfully compiled root JPMS descriptor has no executable bytecode/JaCoCo source entry.
+            # Keep every changed line as non-executable; accepted N/A needs the trusted CI evidence checks.
+            need(not any(mi + ci for mi, ci in sources.get(key, {}).values()),
+                 f"executable JaCoCo rows for module descriptor: {path!r}")
+            count = sum(end - start + 1 for start, end in ranges)
+            nonexecutable += count
+            print(f"{path!r}: {count} proven non-executable JPMS descriptor lines")
+            continue
         need(key in sources, f"no matching JaCoCo source for {path!r}")
         basename = key.rsplit(b"/", 1)[-1]
         if peers is None:
@@ -331,11 +340,25 @@ def main(argv=None):
         sources = read_report(args.report, args.report_sha256)
         print(f"base={base.decode()} head={head.decode()} merge-base={merge_base.decode()}")
         covered, executable, nonexecutable = measure(git, merge_base, head, args.source_root.encode(), sources)
+        prefix = args.source_root.encode() + b"/"
+        removed_scope = False
+        for status, _, _, old_oid, new_oid, old_path, new_path in git.changes(merge_base, head):
+            if not old_path.startswith(prefix) or not old_path.endswith(b".java"):
+                continue
+            if status == b"D" or not new_path.startswith(prefix) or not new_path.endswith(b".java"):
+                removed_scope = True
+            elif status != b"A" and old_oid != new_oid:
+                patch = git.run("diff", "--no-ext-diff", "--no-textconv", "--text", "--no-color", "-U0",
+                                old_oid, new_oid, "--")
+                removed_scope |= bool(re.search(rb"^@@ -[0-9]+(?:,[0-9]+)? \+[0-9]+,0 @@", patch, re.M))
     except (InputError, OSError, ValueError, expat.ExpatError, subprocess.SubprocessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
+    if removed_scope:
+        print("FAIL: deleted Java scope or pure line removals cannot be classified as non-executable")
+        return 1
     if not executable:
-        print(f"N/A: no changed executable Java lines ({nonexecutable} non-executable)")
+        print(f"N/A: no changed executable Java lines ({nonexecutable} proven non-executable)")
         return 0
     passed = 100 * covered >= THRESHOLD * executable
     whole, fraction = divmod(10000 * covered // executable, 100)

@@ -15,11 +15,11 @@
 14. Aim for PR gates under ten minutes; separate expensive checks.
 15. Nightly full builds with extended checks.
 16. Human release approval, then fully automated.
-17. Build once, verify and publish exact same artifacts.
+17. Build once, verify and publish exact same artifacts. Release automation verifies the source commit and explicitly supplies its Git commit timestamp via `-Dproject.build.outputTimestamp=<epoch seconds>`. Reproducibility requires identical release inputs and timestamp, not a shared fixed date; ordinary local builds need no timestamp override. Do not rebuild at promotion/publication.
 18. Test, coverage and analysis reports as CI artifacts and PR summaries.
 19. Automatic test deployment, human approval for production.
 20. Every substantial change linked to an issue.
 Validate GitHub plan and SonarQube capabilities. Isolate untrusted PRs from privileged runners and release secrets. Use least privilege. Ensure squash commit titles preserve version semantics. No agent-authorized merge or release.
 
 ## Optimization
-Fast: targeted local compile/tests; Verify: required PR gates; Deep: nightly and pre-release extended checks. Parallelize independent jobs selectively, cache dependencies and reuse compiled classes and reports. Measure actual wall time and runner cost. SonarQube: persistent self-hosted Community Build initially; off locally and advisory initially in CI. Validate outages and failing gates before making it required by owner decision. In advisory mode report findings and outages explicitly; required mode fails closed. Never report skipped analysis as passed. Community main-branch analysis after merge and nightly; validate PR analysis and changed-code coverage separately. Required non-Sonar gates remain blocking. Protect gate definitions, workflows and exceptions with special human approval and trusted enforcement outside the PR's control. Issue #9 is separate and has no waiver.
+Fast: targeted local compile/tests; Verify: required PR gates; Deep: nightly and pre-release extended checks. Parallelize independent jobs selectively, cache dependencies and reuse compiled classes and reports. Measure actual wall time and runner cost. SonarQube is optional with explicit off/advisory/required modes; report advisory findings and outages explicitly, and fail closed when required. Never report skipped analysis as passed. Changed-code coverage follows profiles/testing.md, including trusted automated N/A evidence only for demonstrably non-executable changes. Required non-Sonar gates remain blocking. Protect gate definitions, workflows and exceptions with special human approval and trusted enforcement outside the PR's control. #9 is a separate follow-up, not a release blocker.

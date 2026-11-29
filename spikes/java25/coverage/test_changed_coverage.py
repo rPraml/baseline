@@ -107,18 +107,18 @@ class CoverageTests(unittest.TestCase):
         head = self.repo.snapshot("comment", self.base)
         self.check(head, report(("p", "C.java", [(3, 5, 0)])), 0, "N/A: no changed executable Java lines (1")
 
-    def test_deletion_only_hunk(self):
+    def test_pure_line_removal_fails_not_na(self):
         self.repo.write(SOURCE, "package p;\nclass C {\n}\n")
         head = self.repo.snapshot("remove method", self.base)
-        self.check(head, report(), 0, "N/A")
+        self.check(head, report(), 1, "FAIL: deleted Java scope or pure line removals")
 
-    def test_deleted_source_root(self):
+    def test_deleted_source_fails_not_na(self):
         (self.repo.path / SOURCE).unlink()
-        self.check(self.repo.snapshot("delete", self.base), report(), 0, "N/A")
+        self.check(self.repo.snapshot("delete", self.base), report(), 1, "FAIL: deleted Java scope")
 
-    def test_pure_rename_with_unusual_path(self):
+    def test_unchanged_rename_within_java_scope_is_nonexecutable_na(self):
         (self.repo.path / SOURCE).rename(self.repo.path / ROOT / "p/C\t with\nspace.java")
-        self.check(self.repo.snapshot("rename", self.base), report(), 0, "N/A")
+        self.check(self.repo.snapshot("rename", self.base), report(), 0, "N/A: no changed executable Java lines")
 
     def test_edited_rename_only_counts_edit(self):
         previous = "package p;\nclass C {\n" + "    // unchanged long explanatory comment\n" * 8

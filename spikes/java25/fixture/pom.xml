@@ -9,7 +9,6 @@
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
         <lombok.version>1.18.48</lombok.version>
     </properties>
     <dependencies>
@@ -53,18 +52,27 @@
                         <arg>-XDcompilePolicy=simple</arg>
                         <arg>--should-stop=ifError=FLOW</arg>
                         <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:JSpecifyMode=true</arg>
+                        <!-- Error Prone BaseErrorProneJavaCompiler uses javac task/listener APIs. Tool JVM only. -->
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
+                        <!-- Error Prone MaskedClassLoader.MaskedFileManager uses JavacFileManager (lazy path). -->
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
+                        <!-- Error Prone BaseErrorProneJavaCompiler integrates with javac Main/JavaCompiler. -->
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED</arg>
+                        <!-- Error Prone ASTHelpersSuggestions uses JavacElements. -->
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED</arg>
+                        <!-- Error Prone ASTHelpers tokenizes source using JavaTokenizer. -->
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED</arg>
+                        <!-- Error Prone ErrorPronePlugins discovers checks via JavacProcessingEnvironment. -->
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED</arg>
+                        <!-- Error Prone and NullAway inspect javac JCTree nodes. -->
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED</arg>
+                        <!-- Error Prone and NullAway use javac Context, Names and compiler collections. -->
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</arg>
+                        <!-- Error Prone and NullAway directly inspect Symbol/Type; no deep reflection needed here. -->
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</arg>
-                        <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED</arg>
-                        <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</arg>
+                        <!-- Error Prone FindIdentifiers reflects into Resolve; opens also permits direct comp access. -->
                         <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED</arg>
+                        <!-- No application-module access is granted. Revalidate on tool/JDK updates; see compiler-access report. -->
                     </compilerArgs>
                     <annotationProcessors>
                         <annotationProcessor>lombok.launch.AnnotationProcessorHider$AnnotationProcessor</annotationProcessor>

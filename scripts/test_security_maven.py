@@ -117,6 +117,18 @@ class SecurityMavenTest(unittest.TestCase):
         ]
         self.assertFalse(self.check()[0])
 
+    def test_current_logback_evidence_is_not_a_blanket_license_approval(self):
+        evidence = json.loads(gate.EVIDENCE.read_text())
+        for artifact in ("logback-classic", "logback-core"):
+            purl = f"pkg:maven/ch.qos.logback/{artifact}@1.6.6?type=jar"
+            record = evidence[purl]
+            component = {"purl": purl, "licenses": [{"license": {"id": x}} for x in record["ids"]],
+                         "hashes": [{"alg": "SHA-256", "content": record["sha256"]}]}
+            self.assertEqual(gate.declared_expression(component, evidence),
+                             ("EPL-2.0 OR LGPL-2.1-only", record["source"]))
+            component["hashes"][0]["content"] = "0" * 64
+            self.assertEqual(gate.declared_expression(component, evidence), (None, None))
+
     def test_pinned_evidence_requires_matching_artifact_sha_purl_and_flat_ids(self):
         purl = 'pkg:maven/org.example/library@2.0?type=jar'
         record = {

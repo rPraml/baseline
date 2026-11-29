@@ -1,15 +1,29 @@
-# Coverage checks: historical experiment and current runner
+# Coverage scope and trusted automated N/A
 
-## Historical `coverage_multi.py`
+Current owner policy (#10/#12, 2026-11-29) allows changed-coverage N/A for demonstrably non-executable changes without
+separate per-case human approval. Numeric thresholds remain **80% overall line/branch, 90% changed executable lines,
+95% security-critical lines**. N/A is not 100% coverage. Missing, stale or ambiguous evidence and uncovered executable
+changes remain blocking.
 
-`scripts/coverage_multi.py` remains a standalone experiment that combines changed executable lines across explicitly listed, non-overlapping roots using line-count weighting. Its manifest supplies source roots and JaCoCo reports, with caller-asserted build commit and digest. It does not establish module inventory completeness, trusted build provenance, or report freshness/authenticity; semantic changes on non-executable lines can escape its measurement. Empty modules, deletions, generated sources, unusual layouts and attribution need review. A measured PASS is not approval, and N/A requires review. No workflow or gate should interpret this historical utility as the new CI runner.
+`scripts/ci_java.py` is the current conventional-reactor runner. It binds exact Git commit/build inputs, validates the
+protected module/test applicability inventory, runs a fresh isolated clean build, checks test results and JaCoCo sessions,
+then compares Maven's report against an independent regeneration from compiled classes and execution data. That complete
+chain—not a filename guess or a project-authored N/A declaration—supports automatic non-executable classification.
+Mapped non-instruction lines (including declarations/constants with no instructions) are excluded from the executable
+denominator. Root `module-info.java` is non-executable by construction; fabricated executable rows or nested ambiguous
+descriptors fail. Missing ordinary Java source records are never assumed non-executable.
 
-## Current `ci_java.py`
+Mixed changes pass only if their executable denominator meets 90%; non-executable lines are reported separately. A
+purely non-executable change is reported N/A and accepted only after all other applicable gates pass. Actual Java
+scope deletion and removal-only hunks cannot be classified from head-only bytecode evidence and currently fail
+conservatively. Same-commit main/nightly runs have no changed comparison; overall/critical coverage still applies.
 
-The reusable Java workflow uses `scripts/ci_java.py`, not `coverage_multi.py` as its end-to-end validator. The trusted policy is read from the base revision for normal runs; the repository's candidate fixture policy is explicitly supplied only by the candidate workflow. Before materializing/building the tested event commit, the runner rejects changes between base and head to POMs, Maven wrapper/configuration, or `.baseline/java.json`. This early reject keeps changed build/policy configuration from silently controlling the measurement; it is not a review or approval of such changes.
+POM and resource-only modules require explicit applicability and verification that no Java classes/tests were hidden.
+Applicable Java modules must have the required test reports, execution data, compiled class inventory and executable
+coverage. Report skips, stale data, disabled agents, missing mappings and unexpected modules/classes fail closed.
 
-The runner materializes regular tracked Git blobs for the exact head, verifies the reactor against the policy inventory, and performs a fresh isolated Maven clean verify with tests enabled and fresh local state. It validates current test reports and JaCoCo execution/report evidence, then independently regenerates JaCoCo XML from execution data and compiled classes and compares it with Maven's report. Coverage includes overall executable line and branch thresholds, changed executable lines measured against the merge base, and exact policy-listed security-critical Java files. On PRs, N/A requires explicit justification and trusted approval under issue #12. Missing mappings/reports, absent required evidence, skips, failed tests, or inconsistent inventories are not N/A and cannot be overridden; no applicable overall lines in an applicable Java module are likewise not a pass. Deletion-only hunks and changed lines with no instructions in otherwise valid evidence hold for review rather than silently passing. Verified same-commit main/nightly runs report changed coverage as not applicable without imposing a review hold. Critical and overall coverage still apply.
-
-Applicability is explicit: conventional Java modules require their configured Surefire and/or Failsafe report suites; `pom` and resource-only modules may be N/A only when they contain no Java production/tests (resource modules must also have the expected resource artifact). The runner requires Maven 4.0.0-namespace POMs with literal, top-level `<modules>` declarations. It checks nested aggregators and rejects profile-declared modules, regardless of activation, or Maven `<subprojects>` syntax before invoking Maven. It also checks for unexpected reactor targets/classes and module inventory mismatch. This is not support for arbitrary source layouts or assurance that hostile project code reports honest tests; isolation and regeneration strengthen evidence but cannot attest to malicious project behavior.
-
-See [candidate workflow](ci-candidate.md) for invocation and [implementation report](implementation-report-3-10.md) for numeric evidence and tested outcomes. `coverage_multi.py` limitations above remain distinct; its caller-provided manifest/report assertions are not the evidence model of `ci_java.py`.
+`scripts/coverage_multi.py` and `spikes/java25/coverage/changed_coverage.py` remain historical standalone measurement
+utilities. Caller-supplied report/head/digest fields do not by themselves establish trusted freshness or provenance;
+do not use those tools instead of the current CI evidence chain. Their measurement tests and historical timings remain
+useful, but a standalone N/A is not adoption or release approval. #12 still requires protected enforcement and independent
+human merge approval; #11 remains a separate release prerequisite.

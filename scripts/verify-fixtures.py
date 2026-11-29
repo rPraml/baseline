@@ -13,6 +13,8 @@ import time
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
+from java_fixture_versions import boot_version, pit_version
+
 ROOT = Path(__file__).resolve().parents[1]
 NEGATIVE = ROOT / "fixtures/negative"
 CASES = {
@@ -93,6 +95,7 @@ def main() -> None:
     parser.add_argument("--java", required=True, type=Path, help="Java 25 executable")
     parser.add_argument("--repository", required=True, type=Path, help="isolated local Maven repository (no private settings)")
     parser.add_argument("--work-dir", type=Path, help="private scratch directory for logs and temporary consumers")
+    parser.add_argument("--keep-work", action="store_true", help="retain logs and temporary consumers after success")
     args = parser.parse_args()
     maven = args.maven.resolve(strict=True)
     java = args.java.resolve(strict=True)
@@ -115,27 +118,41 @@ def main() -> None:
         "JAVA_HOME": str(java_home),
         "LC_ALL": "C.UTF-8",
         "TZ": "UTC",
+        "TMPDIR": str(args.work_dir.resolve() if args.work_dir else Path.home() / "tmp"),
+        "JAVA_TOOL_OPTIONS": "",
     }
+    temp_dir = Path(env["TMPDIR"])
+    temp_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    env["JAVA_TOOL_OPTIONS"] = f"-Djava.io.tmpdir={temp_dir} -XX:-UsePerfData"
     common = [str(maven), "-B", "-ntp", "--global-settings", str(settings),
               "--settings", str(settings), f"-Dmaven.repo.local={repository}"]
     try:
-        first = scratch / "reactor-first.log"
+        ordinary_log = scratch / "reactor-ordinary.log"
         started = time.monotonic()
-        run(common + ["clean", "install"], env=env, log=first)
+        run(common + ["clean", "install"], env=env, log=ordinary_log)
+        ordinary_seconds = time.monotonic() - started
+        commit = run(["git", "rev-parse", "--verify", "HEAD^{commit}"], env=env, log=scratch / "git-head.log").strip()
+        timestamp = run(["git", "show", "-s", "--format=%ct", commit], env=env, log=scratch / "git-timestamp.log").strip()
+        if not commit or not timestamp.isdigit():
+            raise RuntimeError(f"Could not verify HEAD commit timestamp: {commit!r} {timestamp!r}")
+        reproducible = common + [f"-Dproject.build.outputTimestamp={timestamp}"]
+        first_log = scratch / "reactor-timestamp-first.log"
+        started = time.monotonic()
+        run(reproducible + ["clean", "install"], env=env, log=first_log)
         first_seconds = time.monotonic() - started
         first_hashes = artifact_hashes()
-        second = scratch / "reactor-second.log"
+        second_log = scratch / "reactor-timestamp-second.log"
         started = time.monotonic()
-        run(common + ["-o", "clean", "install"], env=env, log=second)
+        run(reproducible + ["-o", "clean", "install"], env=env, log=second_log)
         second_seconds = time.monotonic() - started
         second_hashes = artifact_hashes()
         test_count = executed_tests()
         if first_hashes != second_hashes:
-            raise RuntimeError(f"Clean-build artifacts are not byte-identical:\n{first_hashes}\n{second_hashes}")
+            raise RuntimeError(f"Timestamped clean-build artifacts are not byte-identical:\n{first_hashes}\n{second_hashes}")
         print(
-            f"PASS reactor: Maven clean install; {test_count} JUnit tests; "
-            f"{len(first_hashes)} JARs byte-identical across clean builds "
-            f"({first_seconds:.2f}s online, {second_seconds:.2f}s offline on this host)"
+            f"PASS reactor: ordinary clean install ({ordinary_seconds:.2f}s, no timestamp override); "
+            f"{test_count} JUnit tests; {len(first_hashes)} JARs byte-identical across two timestamped clean installs "
+            f"(commit {commit[:12]}, timestamp {timestamp}; {first_seconds:.2f}s / {second_seconds:.2f}s)"
         )
 
         offline = common + ["-o"]
@@ -160,7 +177,7 @@ def main() -> None:
             shutil.copytree(ROOT / "fixtures" / module, project, ignore=shutil.ignore_patterns("target"))
             output = run(offline + ["-f", str(project / "pom.xml"), "clean", "verify"],
                          env=env, log=scratch / f"installed-{module}.log")
-            if module == "spring-boot-positive" and "spring-boot:4.0.10:repackage" not in output:
+            if module == "spring-boot-positive" and f"spring-boot:{boot_version()}:repackage" not in output:
                 raise RuntimeError("Installed Spring parent did not run the consumer-selected Boot repackage")
             print(f"PASS installed consumer/{module}: isolated clean verify using local parent POMs")
 
@@ -208,34 +225,45 @@ def main() -> None:
         dependencies = model.findall("./m:dependencyManagement/m:dependencies/m:dependency", ns)
         if not any(dep.findtext("m:groupId", namespaces=ns) == "org.springframework.boot"
                    and dep.findtext("m:artifactId", namespaces=ns) == "spring-boot-starter"
-                   and dep.findtext("m:version", namespaces=ns) == "4.0.10" for dep in dependencies):
-            raise RuntimeError("Effective BOM did not manage spring-boot-starter at 4.0.10")
+                   and dep.findtext("m:version", namespaces=ns) == boot_version() for dep in dependencies):
+            raise RuntimeError(f"Effective BOM did not manage spring-boot-starter at {boot_version()}")
         plugins = model.findall("./m:build/m:plugins/m:plugin", ns)
         boot = next((p for p in plugins if p.findtext("m:artifactId", namespaces=ns) == "spring-boot-maven-plugin"), None)
-        if boot is None or boot.findtext("m:version", namespaces=ns) != "4.0.10" or not any(
+        if boot is None or boot.findtext("m:version", namespaces=ns) != boot_version() or not any(
             goal.text == "repackage" for goal in boot.findall("./m:executions/m:execution/m:goals/m:goal", ns)
         ):
             raise RuntimeError("Effective Boot plugin version or repackage execution missing")
         if not any(p.findtext("m:artifactId", namespaces=ns) == "maven-compiler-plugin" for p in plugins):
             raise RuntimeError("Effective compiler plugin missing")
-        print("PASS Spring Boot effective POM: consumer-selected Boot 4.0.10 and inherited plugin defaults")
+        print(f"PASS Spring Boot effective POM: consumer-selected Boot {boot_version()} and inherited plugin defaults")
 
-        pitest = "org.pitest:pitest-maven:1.30.2:mutationCoverage"
+        pitest = f"org.pitest:pitest-maven:{pit_version()}:mutationCoverage"
         positive_pom = ROOT / "fixtures/generic-positive/pom.xml"
-        run(common + ["-f", str(positive_pom), "-Pbaseline-pitest", pitest],
-            env=env, log=scratch / "pitest-positive.log", marker="BUILD SUCCESS")
-        print("PASS PIT positive: generic fixture meets the unchanged 75% mutation threshold")
+        pit_failure = None
+        try:
+            run(common + ["-f", str(positive_pom), "-Pbaseline-pitest", pitest],
+                env=env, log=scratch / "pitest-positive.log", marker="BUILD SUCCESS")
+        except RuntimeError as failure:
+            pit_failure = failure
+            print("FAIL PIT positive; retaining the gate failure while exercising the remaining negative control")
+        else:
+            print("PASS PIT positive: generic fixture meets the unchanged 75% mutation threshold")
         negative_pom, _ = prepare_case(scratch, "pitest")
         run(offline + ["-f", str(negative_pom), "clean", "test"],
             env=env, log=scratch / "pitest-negative-test.log")
         run(offline + ["-f", str(negative_pom), "-Pbaseline-pitest", pitest],
             env=env, log=scratch / "pitest-negative.log", expected=1, marker="Mutation score")
         print("PASS PIT negative: weak assertion rejected by the unchanged mutation threshold")
+        if pit_failure:
+            raise pit_failure
     except Exception:
         print(f"Failure evidence retained at {scratch}")
         raise
     else:
-        shutil.rmtree(scratch)
+        if args.keep_work:
+            print(f"Successful-run evidence retained at {scratch}")
+        else:
+            shutil.rmtree(scratch)
         print("No deployment, publication, release, or consumer repository changes performed.")
 
 

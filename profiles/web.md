@@ -1,4 +1,6 @@
 # Web, containers and infrastructure (round 7)
+
+**Implementation status:** profile adoption is deferred until after the Java/pi-bridge pilot; these rules are not Baseline 1.0 release prerequisites. This deferral is not a waiver of security requirements for any web/container implementation that is separately authorized.
 1. Angular default; justified alternatives allowed.
 2. TypeScript strict; justify any.
 3. ESLint and Prettier mandatory.

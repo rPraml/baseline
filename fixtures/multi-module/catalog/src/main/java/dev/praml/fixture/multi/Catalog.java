@@ -5,6 +5,9 @@ package dev.praml.fixture.multi;
  */
 public final class Catalog {
 
+    public Catalog() {
+    }
+
     /**
      * Returns the unit price for the selected product.
      */

@@ -1,11 +1,11 @@
 # Roadmap
 Accepted policy is complete; implementation is not.
-1. Compatibility spike: Maven 4 / Java 25 / IntelliJ formatter / Lombok / Error Prone / NullAway / PIT / SonarQube. Record versions and unresolved gates.
+1. Finalize the validated Maven 4 / Java 25 parents and required compiler, coverage, mutation, security and license checks; record versions and real limitations. Reuse existing compatibility evidence.
 2. Implement generic and Spring Boot Maven parents and test fixtures, including intentional failures and reproducibility. Add canonical Apache-2.0 license and repository baseline docs.
 3. Implement security, CI/release workflows, conformance checks and agent templates. Validate permissions and SonarQube Community Build setup and modes; no silent bypass.
 4. Pilot in a Java reference project, then pi-bridge with explicit approval; measure PR duration and fix false positives.
 5. Publish Baseline 1.0.0 after human approval and Maven Central namespace/signing verification.
 6. Integrate Sortghost with explicit approval; add validated web/container profiles and fixtures as needed.
-No released configuration yet. No consumer repository or infrastructure changes authorized by this roadmap.
+No released configuration yet. No consumer repository or infrastructure changes authorized by this roadmap. Java 25/Maven 4 are minimums; JPMS is optional for applications and recommended for libraries. PIT classpath is permitted at >=75% meaningful mutation score; classpath AOT/native is permitted with actual executable-runtime and negative tests wherever native support is claimed. Ebean #14 is independent. Formatter #9 and SonarQube are not release blockers; #11 Central USER_MANAGED validation/signatures/build-once promotion and #12 protected main, independent human approval and trusted checks remain release prerequisites. No protection changes.
 
-Stage adoption: Java core first, then pilot and product work; defer Dependency-Track and additional technology profiles until needed. Test plain Java, Spring Boot, multi-module, Lombok, native and intentional failure/security fixtures as applicable. Implement the accepted round 8 Baseline IntelliJ code-style XML; validate pinned CLI/Docker execution and measure cold/warm CI performance. Defer custom slim distribution unless justified. Track CI timing, AI cost and review effort.
+Stage adoption: focus on a productive Java/pi-bridge pilot only with explicit consumer approval; defer web/container profiles until after the pilot and defer Dependency-Track until needed. Test plain Java, Spring Boot, multi-module, Lombok, native and intentional failure/security fixtures as applicable. Retain the accepted round 8 IntelliJ code-style XML; optional formatter follow-up is separate and the uncleared Qodana image does not run in required CI. Measure hosted Java CI without making formatter, Sonar or independent Ebean experiments prerequisites. Track CI timing, AI cost and review effort.

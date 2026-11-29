@@ -1,4 +1,4 @@
-name: Baseline PR validation (draft)
+name: Baseline Java PR validation
 
 on:
   pull_request:
@@ -16,8 +16,75 @@ jobs:
     uses: ./.github/workflows/maven-candidate.yml
     with:
       candidate: true
-      # Exercise the same PIT path as the schedule without merging the draft.
-      deep: ${{ github.event.pull_request.number == 16 }}
+      # Exercise mutation evidence as part of final parent validation; the threshold remains 75%.
+      deep: true
+
+  compatibility:
+    name: Parent compatibility and negative controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          overwrite-settings: false
+      - name: Ordinary/reproducible builds and all quality-gate controls
+        run: |
+          python3 -B scripts/verify-fixtures.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
+            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence" --keep-work
+      - name: Named-module runtime and encapsulation controls
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -B scripts/verify-jpms.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
+            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence"
+      - name: Actual Maven version range semantics
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -B scripts/verify-toolchain-ranges.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
+            --maven-home "$HOME/.m2/wrapper/dists/apache-maven-4.0.0-rc-7" \
+            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence/ranges"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: parent-compatibility-logs
+          path: ${{ runner.temp }}/evidence/**/*.log
+          if-no-files-found: error
+          retention-days: 7
+
+  boot-native:
+    name: Spring Boot native executable runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+          version: '25.6.5.1' # Current stable CE release, not the older jdk-* tag selection.
+          check-for-updates: false
+      - name: Prepare installed parents with all ordinary tests
+        run: |
+          ./mvnw -B -ntp -Dmaven.repo.local="$RUNNER_TEMP/m2" clean install
+      - name: Build and run supported classpath AOT/native pipeline and negative control
+        run: |
+          python3 -u -B scripts/probe-boot-native.py --mode classpath --java "$JAVA_HOME/bin/java" \
+            --native-image "$JAVA_HOME/bin/native-image" --maven "$PWD/mvnw" \
+            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/boot-native-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: boot-native-runtime-logs
+          path: ${{ runner.temp }}/boot-native-evidence/**/*.log
+          if-no-files-found: error
+          retention-days: 7
 
   regression:
     name: Script regression tests

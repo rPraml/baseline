@@ -93,7 +93,7 @@ jobs:
             0) status=PASS ;;
             1) status=FAIL ;;
             2) status=ERROR ;;
-            3) status='N/A (justification and trusted human approval required under #12)' ;;
+            3) status='ERROR (unexpected unresolved applicability)' ;;
             *) status='ERROR (validator crashed)' ;;
           esac
           printf '### Maven, coverage and security: %s\n\nSee the job log for per-check results and evidence digests.\n' "$status" >> "$GITHUB_STEP_SUMMARY"
@@ -124,35 +124,3 @@ jobs:
           set -euo pipefail
           bash baseline/scripts/install-ci-check-tool gitleaks "$RUNNER_TEMP/gitleaks"
           bash baseline/scripts/gitleaks-ci "$RUNNER_TEMP/gitleaks" "$PWD/project" "$BASE" "$HEAD"
-
-  formatter:
-    name: IntelliJ formatter (compatibility only)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          path: baseline
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          path: project
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - run: docker pull docker.io/jetbrains/qodana-jvm-community@sha256:d14060d3c0d968c344fcbbc1f6631beeb0e4392cb38602de44a96dccd50e989c
-      - run: python3 -B baseline/scripts/format.py check --repo project
-      - if: always()
-        run: |
-          echo '### Formatter compatibility only; production clearance blocked by #9' >> "$GITHUB_STEP_SUMMARY"
-
-  clearance:
-    name: Rollout clearance (blocked)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions: {}
-    steps:
-      - run: |
-          echo '::error::This workflow is not eligible as Baseline Verify: formatter security clearance (#9) and protected adoption (#12) remain unresolved.'
-          exit 1

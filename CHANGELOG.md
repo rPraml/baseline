@@ -4,6 +4,12 @@ All notable changes will be documented here. This project has not released a ver
 
 ## Unreleased
 
+- Finalize PR #21 under the revised Java-pilot policy: optional application JPMS, recommended library JPMS, meaningful classpath PIT, supported classpath AOT/native runtime tests, trusted automated non-executable coverage N/A, and optional formatter/Sonar. Required CI no longer executes uncleared Qodana or an artificial release-clearance failure. #11/#12 remain release prerequisites; web/container profiles and independent Ebean work do not block the pilot.
+
+- Continue PR #21 with the officially verified current Spring Boot 4.2.0 reference, JUnit 6.1.3 and current native/security-inventory tools. Retest named JVM, AOT and actual native execution before considering any JPMS exception; retain all gates and #9/#12 blockers.
+
+- Coordinate #17–#20: explicit release timestamps, individually justified compiler JVM access, unbounded Java 25/Maven 4 minimums, and mandatory new-project JPMS policy with named Java/Boot fixtures. PIT named-runtime and Boot/native/Ebean compatibility remain blockers, not waived gates; see [evidence](docs/implementation-report-17-20.md).
+
 - Extend the pinned official IntelliJ formatter wrapper and shared scheme to XML; format repository POMs and XML
   configuration, with semantic preservation checks and Java/XML negative and idempotence fixtures.
 
