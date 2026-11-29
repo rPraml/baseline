@@ -7,7 +7,8 @@ Plan only; **no settings or credentials were changed**. Confirm actual repositor
 - Protect `main`: require current-base PRs, conversation resolution, required Actions checks, linear history and squash-only merges; block direct pushes, force pushes and deletion. Use no bypass actor. Baseline has one human owner; set required approval count to zero so the owner can review their own PR, and rely on the explicit owner review below (no second human or check controller).
 - Before enabling agent PR runs, remove agent upstream write access and remove any legacy repository-level release secrets and `BASELINE_SONAR_TOKEN`; rotate if potentially exposed. Deleting a workflow alone does not protect repository-scoped secrets from a same-repository PR.
 - Use GitHub-hosted runners with read-only default Action tokens; disable Action PR approval, require workflow approval for all external fork contributors and keep secret scanning/push protection where available. Before approving a fork run, inspect the proposed workflow and launcher. Use pinned actions; no `pull_request_target` or credentialed runner/cache for untrusted PRs.
-- Protect signed `v*` tags from unauthorized creation or modification. Use the workstation-only [release runbook](release-central.md). No approval is implied by a clean Actions result.
+- Protect signed `v*` tags from unauthorized creation or modification. Configure the protected `release` environment
+  as described in the [release runbook](release-central.md). No approval is implied by a clean Actions result.
 
 ### Required status check names
 

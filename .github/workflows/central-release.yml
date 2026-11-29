@@ -1,0 +1,81 @@
+name: Baseline Central release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baseline-central-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'rPraml/baseline' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          overwrite-settings: false
+      - name: Build, sign and verify the Central bundle (no upload)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          : "${GPG_PRIVATE_KEY:?Missing signing key}" "${MAVEN_GPG_PASSPHRASE:?Missing passphrase}"
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          trap 'gpgconf --kill gpg-agent || :; rm -rf -- "$GNUPGHOME"' EXIT
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --no-tty --import
+          unset GPG_PRIVATE_KEY
+          fingerprint=$(gpg --batch --with-colons --list-secret-keys |
+            awk -F: '$1 == "sec" { primary = 1 } primary && $1 == "fpr" { print $10; primary = 0 }')
+          mvn --version
+          python3 -B scripts/prepare-central.py "$RUNNER_TEMP/central-release" "$fingerprint"
+      - name: Test consumers against the signed bundle
+        env:
+          LC_ALL: C.UTF-8 # The fixture verifier matches English compiler diagnostics.
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          unzip -q "$RUNNER_TEMP/central-release/central-bundle.zip" -d "$work/m2"
+          export MAVEN_OPTS="${MAVEN_OPTS:-} -Dmaven.repo.local=$work/m2"
+          mvn -B -ntp -f fixtures/processor/pom.xml install
+          mvn -B -ntp -f fixtures/broken-processor/pom.xml install
+          python3 -B scripts/verify-fixtures.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: central-release
+          path: |
+            ${{ runner.temp }}/central-release/central-bundle.zip
+            ${{ runner.temp }}/central-release/baseline-release.json
+          if-no-files-found: error
+      - name: Upload the verified ZIP to Central (USER_MANAGED)
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${CENTRAL_USERNAME:?Missing Portal token username}" "${CENTRAL_PASSWORD:?Missing Portal token password}"
+          cd "$RUNNER_TEMP/central-release"
+          # The plugin bundles from the reactor; the API uploads the already verified ZIP without rebuilding.
+          bearer=$(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64 -w 0)
+          printf '::add-mask::%s\n' "$bearer"
+          status=$(printf 'Authorization: Bearer %s\n' "$bearer" | curl --disable --silent --show-error \
+            --proto '=https' --max-time 90 --header @- --output response --write-out '%{http_code}' \
+            --form 'bundle=@central-bundle.zip;type=application/octet-stream' \
+            'https://central.sonatype.com/api/v1/publisher/upload?publishingType=USER_MANAGED&name=baseline')
+          [[ "$status" == 201 ]] || { echo "Central upload returned HTTP $status; inspect the Portal before retrying." >&2; exit 1; }
+          deployment=$(<response)
+          [[ "$deployment" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
+          printf 'Central deployment ID: `%s` (uploaded, not validated or published).\n' "$deployment" >> "$GITHUB_STEP_SUMMARY"
