@@ -86,6 +86,22 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  central-bundle:
+    name: Central bundle rehearsal (ephemeral key)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          overwrite-settings: false
+      - name: Reproduce, resolve and sign with a throwaway key (no upload)
+        run: bash scripts/rehearse-central-release "$RUNNER_TEMP/central-rehearsal"
+
   regression:
     name: Script regression tests
     runs-on: ubuntu-24.04

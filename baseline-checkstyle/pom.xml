@@ -5,13 +5,75 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>dev.praml</groupId>
     <artifactId>baseline-checkstyle</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <packaging>jar</packaging>
     <name>Baseline Checkstyle rules</name>
+    <description>Versioned Checkstyle rules for Baseline Java builds.</description>
+    <url>https://github.com/rPraml/baseline</url>
+    <licenses>
+        <license>
+            <name>Apache-2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <id>rPraml</id>
+            <name>Roland Praml</name>
+            <url>https://github.com/rPraml</url>
+        </developer>
+    </developers>
+    <scm>
+        <connection>scm:git:https://github.com/rPraml/baseline.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/rPraml/baseline.git</developerConnection>
+        <url>https://github.com/rPraml/baseline</url>
+    </scm>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>..</directory>
+                <includes>
+                    <include>LICENSE</include>
+                </includes>
+                <targetPath>META-INF</targetPath>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>resource-sources</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <!-- The unfiltered resources are the complete authored source of this Java-free artifact. -->
+                            <classifier>sources</classifier>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>resource-documentation</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>javadoc</classifier>
+                            <classesDirectory>${project.basedir}/src/main/javadoc</classesDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
         <pluginManagement>
             <plugins>
                 <plugin>
