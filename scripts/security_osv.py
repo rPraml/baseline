@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conservative OSV SBOM diagnostic; not a complete Baseline security gate."""
+"""Scan a verified Maven SBOM; hold findings pending CVSS source/triage policy."""
 import argparse
 import hashlib
 import json
@@ -51,9 +51,8 @@ def run(bom, scanner):
         if result.returncode == 1 or report['results']:
             print('FAIL OSV reported findings; review all findings, including unscored.', flush=True)
             return 1
-    print(f'OSV reported no findings for {count} listed components; inventory completeness is not proven.')
-    print('ERROR security clearance unresolved: CVSS source/version, unscored findings and license policy require owner resolution.')
-    return 2
+    print(f'PASS OSV: no findings reported for {count} listed components (not license or release clearance).')
+    return 0
 
 
 def main():

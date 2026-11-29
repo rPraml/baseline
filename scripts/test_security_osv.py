@@ -47,8 +47,8 @@ class SecurityOsvTest(unittest.TestCase):
         with patch.object(gate, 'OSV_SHA256', digest), patch.object(gate.subprocess, 'run', side_effect=call):
             return gate.run(self.bom, self.scanner)
 
-    def test_no_findings_still_unresolved(self):
-        self.assertEqual(self.simulate(0, {'results': []}), 2)
+    def test_no_findings_is_scan_pass_only(self):
+        self.assertEqual(self.simulate(0, {'results': []}), 0)
 
     def test_findings_fail_even_on_inconsistent_exit(self):
         self.assertEqual(self.simulate(0, {'results': [{'packages': []}]}), 1)

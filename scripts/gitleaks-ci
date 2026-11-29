@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Read-only secret scan; project gitleaks settings, ignores and inline allowances are not loaded.
+set -euo pipefail
+scanner=${1:?scanner required}
+repo=${2:?checkout required}
+base=${3:?base commit required}
+head=${4:?head commit required}
+[[ "$base" =~ ^[0-9a-f]{40}$ && "$head" =~ ^[0-9a-f]{40}$ ]]
+[[ "$(git -C "$repo" rev-parse HEAD)" == "$head" ]]
+git -C "$repo" cat-file -e "$base^{commit}"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+printf '[extend]\nuseDefault = true\n' > "$work/config.toml"
+: > "$work/ignores"
+# On PRs, inspect all introduced commits (including changes in the tested merge); on main, scan history.
+range=$head
+if [[ "$base" != "$head" ]]; then
+    range="$base..$head"
+fi
+"$scanner" git "$repo" --config "$work/config.toml" --gitleaks-ignore-path "$work/ignores" \
+    --ignore-gitleaks-allow --redact=100 --no-banner --log-opts="-m --no-ext-diff --no-textconv $range"
+EOF

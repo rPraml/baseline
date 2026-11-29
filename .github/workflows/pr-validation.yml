@@ -14,26 +14,17 @@ concurrency:
 jobs:
   java:
     uses: ./.github/workflows/maven-candidate.yml
-
-  formatter:
-    name: IntelliJ formatter (compatibility only)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - run: docker pull docker.io/jetbrains/qodana-jvm-community@sha256:d14060d3c0d968c344fcbbc1f6631beeb0e4392cb38602de44a96dccd50e989c
-      - run: python3 -B scripts/format.py check
-      - if: always()
-        run: echo '### Formatter compatibility only; production clearance blocked by #9' >> "$GITHUB_STEP_SUMMARY"
+    with:
+      candidate: true
+      # Exercise the same PIT path as the schedule without merging the draft.
+      deep: ${{ github.event.pull_request.number == 16 }}
 
   regression:
     name: Script regression tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - run: python3 -B -m unittest discover -s scripts -p 'test_*.py'

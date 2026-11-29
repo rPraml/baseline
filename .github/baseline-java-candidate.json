@@ -1,0 +1,15 @@
+{
+  "modules": {
+    ".": "pom",
+    "baseline-checkstyle": "resources",
+    "baseline-parent": "pom",
+    "baseline-spring-boot-parent": "pom",
+    "fixtures/processor": ["surefire"],
+    "fixtures/broken-processor": ["surefire"],
+    "fixtures/generic-positive": ["surefire", "failsafe"],
+    "fixtures/spring-boot-positive": ["surefire"]
+  },
+  "security_critical": ["fixtures/generic-positive/src/main/java/dev/praml/fixture/Service.java"],
+  "licenses": ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MIT"],
+  "pit": ["fixtures/generic-positive"]
+}
