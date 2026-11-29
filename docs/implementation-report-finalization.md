@@ -49,9 +49,9 @@ GraalVM CE 25.6.5.1+2.1 (Java 25), and Maven 4.0.0-rc-7. Current version provena
 | Optional JPMS / classpath consumers | Named/encapsulation controls pass; separate descriptor-free consumer runs business unit/integration tests and coverage; selected named fixture rejects accidental forced-classpath execution (28.55 s combined) |
 | Script regressions | **76 tests passed** (5.51 s): accepted N/A versus missing/stale/ambiguous/uncovered evidence, other-gate failure propagation, scanner/license controls, required-mode Sonar failures and no uncleared formatter in required workflows |
 | Coverage edge regressions | **17 tests passed** (1.35 s) |
-| Native runtime | Existing current-release proof: Boot 4.2 executable built/ran and invalid configuration failed on current GraalVM; final supported-mode hosted repeat pending, not inferred from compilation alone |
-| Hosted implementation CI | Pending final branch run; no protection or Central validation pass is inferred |
-| Independent review | Fresh-context review and final human approval pending |
+| Native runtime | Hosted supported-mode repeat passed: build 151.95 s, actual executable/context 0.02 s, invalid configuration rejected in 0.01 s. `BASELINE_MODULE=null` is accurately reported for the approved classpath pipeline. |
+| Hosted implementation CI | **All five jobs green** in [run 46285412345](https://github.com/rPraml/baseline/actions/runs/46285412345), code `2c7b49b`. First Maven attempt hit Central HTTP 429 for BOM downloads; one documented failed-job infrastructure retry passed (87 s). No test, threshold or skip setting changed; successful initial jobs retained their evidence. |
+| Independent review | Fresh-context Luna review found no blocking defect and independently ran all 76 script tests. Primary retained final gate/security decisions. **Human review/merge approval remains pending.** |
 
 Local verifier logs are retained under the caller-selected scratch directory (`--keep-work`); production build inputs,
 private settings and secrets were not introduced. `local_modes.py` remains explicitly Maven-only: it cannot certify
@@ -95,11 +95,15 @@ native-binary coverage/reproducibility. Unvalidated native Ebean or named Boot A
 
 1. Owner approves a ruleset/branch-protection plan and authorized independent reviewer(s); verify repository/plan
    capability and how changes to gate/workflow/policy definitions receive protected human review.
-2. Require the stable successful check contexts demonstrated by this PR: Maven/coverage/SBOM/licenses, redacted Gitleaks,
-   parent compatibility/negative controls, script regressions and the native runtime check where support is claimed.
+2. For this repository, require the observed check contexts: `java / Maven, coverage, SBOM and licenses`,
+   `java / Gitleaks (redacted)`, `Parent compatibility and negative controls`, `Script regression tests`, and
+   `Spring Boot native executable runtime` (native where support is claimed).
    Use exact observed check names, a reviewed full provider SHA and a protected base policy; do not require optional
    Qodana/Sonar checks or copy fixture-only critical-code classification into production.
-3. Enforce protected main, independent human approval, no agent bypass, least-privilege untrusted PR execution and
+3. Define an owner-controlled policy/bootstrap and build-input upgrade procedure before onboarding a consumer:
+   normal mode intentionally rejects POM/wrapper/policy changes and reads policy from the protected base. Bind the
+   approved bootstrap to an owner-reviewed source/policy SHA; do not use the fixture-only `candidate` flag as a consumer
+   bypass or silently relax this check. Then enforce protected main, independent human approval, no agent bypass, least-privilege untrusted PR execution and
    protected release credentials. Configure only after explicit owner approval; this session makes **no** such changes.
 4. Demonstrate a deliberately failing quality/security control blocks merging, an evidenced non-executable N/A is
    accepted, and missing/stale/ambiguous/uncovered evidence still blocks. Record enforcement and cold/warm CI timing.
@@ -131,7 +135,10 @@ native-binary coverage/reproducibility. Unvalidated native Ebean or named Boot A
 This is the same authorized session/worktree, not a new issue branch. Primary is `openai-codex/gpt-6.1-sol` (high reasoning).
 Three bounded Luna tasks (`openai-codex/gpt-6-luna`) handled coverage, JPMS/PIT fixtures and canonical documentation;
 primary integrated and reviewed them, corrected fixture restoration/XML-test details, and retains final security decisions.
-Reported Luna cost so far is **$0.03506412**, overlapping wall durations 198/121/123 s. One new aggregation-test mock needed
+Four Luna tasks/review reported **$0.03934978** total, overlapping initial wall durations 198/121/123 s plus 40 s independent review. One new aggregation-test mock needed
 its policy inventory key; it was corrected without changing production gate behavior. No analysis mode or unrelated
-threshold was relaxed. Final elapsed/model/cost snapshots, actual hosted results and independent review will be recorded
-in the completion evidence; provider billing and exact shared-primary per-issue allocations may be unavailable.
+threshold was relaxed. At 16:50 UTC (~29.5 minutes into finalization), steering-only primary usage was 62,880 input /
+61,406 output / 12,594,560 cached-input tokens, reported catalog estimate **$3.69152200**; combined snapshot
+**$3.73087178** before final reporting turns. Provider billing, runner billing and exact shared-primary per-issue
+allocations are unavailable. One hosted Central HTTP 429 infrastructure retry is recorded separately from code repairs.
+A final documentation/readiness CI repeat will be linked in the PR completion comment; it does not authorize release.
