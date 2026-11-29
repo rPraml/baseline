@@ -63,6 +63,7 @@ jobs:
           set -euo pipefail
           reject() { echo "::error::Cannot bind checkout: $1"; exit 2; }
           BASE=$EVENT_BASE
+          args=()
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             [[ "$GITHUB_BASE_REF" == main && "$GITHUB_REF" == refs/pull/*/merge ]] || reject 'expected main PR merge ref'
             [[ "$(git -C project rev-parse HEAD^2)" == "$PR_HEAD" ]] || reject 'second parent is not the event PR head'
@@ -72,11 +73,11 @@ jobs:
           else
             [[ "$GITHUB_REF" == refs/heads/main && "$BASE" == "$HEAD" ]] || reject 'expected exact main commit'
             [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || reject 'unsupported event'
+            args+=(--no-changed-comparison)
           fi
           printf 'Build %s against policy base %s\n' "$HEAD" "$BASE"
           export PYTHONPATH="$RUNNER_TEMP/baseline-python"
           export BASELINE_CVSS_MODULE="$RUNNER_TEMP/baseline-cvss.cjs"
-          args=()
           if [[ "$CANDIDATE" == true ]]; then
             [[ "$GITHUB_REPOSITORY" == rPraml/baseline ]]
             args+=(--candidate-policy baseline/.github/baseline-java-candidate.json)

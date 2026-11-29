@@ -104,6 +104,12 @@ def reactor(project, modules):
         need(name in modules and name not in seen, f'undeclared or repeated reactor module: {name}')
         seen.add(name)
         pom = xml((project / name / 'pom.xml').read_bytes())
+        need(pom.tag == f'{{{MAVEN_NS["m"]}}}project', f'unsupported POM namespace or root: {name}')
+        need(pom.find('./m:profiles/m:profile/m:modules', MAVEN_NS) is None,
+             f'profile-declared modules are unsupported: {name}')
+        need(pom.find('./m:subprojects', MAVEN_NS) is None
+             and pom.find('./m:profiles/m:profile/m:subprojects', MAVEN_NS) is None,
+             f'Maven subprojects syntax is unsupported: {name}')
         kind = pom.findtext('m:packaging', 'jar', MAVEN_NS).strip()
         need((kind == 'pom') == (modules[name] == 'pom'), f'packaging/applicability mismatch: {name}')
         for mod in pom.findall('./m:modules/m:module', MAVEN_NS):
@@ -211,7 +217,8 @@ def collect(project, policy, start, end, regenerate=None):
     return evidence, sources, overall_failed
 
 
-def coverage_gates(git, base, head, policy, sources):
+def coverage_gates(git, base, head, policy, sources, *, no_changed_comparison=False):
+    need(not no_changed_comparison or base == head, 'no changed comparison requires identical base and head')
     critical_hit = critical_total = 0
     for name in policy['security_critical']:
         roots = [r for r in sources if name.startswith(r + '/')]
@@ -229,8 +236,11 @@ def coverage_gates(git, base, head, policy, sources):
         critical_total += sum(mi + ci > 0 for mi, ci in rows.values())
     critical = threshold('security-critical', critical_hit, critical_total, 95)
     need(not policy['security_critical'] or critical != NA, 'security-critical scope has no denominator')
+    if no_changed_comparison:
+        print('Not applicable: changed coverage is not evaluated for same-commit main/nightly builds')
+        return FAIL if critical == FAIL else PASS
     if base == head:
-        print('N/A changed coverage: same commit, no changed-line comparison; trusted human approval required (#12)')
+        print('N/A changed coverage: no changed-line comparison; explicit justification and trusted human approval required (#12)')
         return NA if critical != FAIL else FAIL
     common = git.merge_base(base, head)
     hit = total = unmapped = 0
@@ -342,6 +352,7 @@ def main(args):
     head, base = git.commit(args.head), git.commit(args.base)
     need(head.decode() == args.head and base.decode() == args.base, 'expected exact event commit IDs')
     need(git.commit('HEAD') == head, 'checkout differs from tested commit')
+    need(not args.no_changed_comparison or base == head, 'no changed comparison requires identical base and head')
     policy = load_policy(args.candidate_policy.read_bytes() if args.candidate_policy else
                          git.run('show', base + b':.baseline/java.json'))
     if not args.candidate_policy and head != base:
@@ -377,7 +388,7 @@ def main(args):
             evidence, sources, failed = collect(project, policy, start, end, rebuild_report(args, work))
             print(json.dumps({'base': args.base, 'head': args.head, 'build': args.build,
                               'start_ns': start, 'end_ns': end, 'evidence_sha256': evidence}, sort_keys=True))
-            result = coverage_gates(git, base, head, policy, sources)
+            result = coverage_gates(git, base, head, policy, sources, no_changed_comparison=args.no_changed_comparison)
             security = security_gates(project, work, args, policy, start, end) if args.scanner else PASS
             mutation = mutation_gates(project, work, args, policy) if args.deep else PASS
             if ERROR in (result, security, mutation):
@@ -397,6 +408,7 @@ if __name__ == '__main__':
     parser.add_argument('--candidate-policy', type=Path)
     parser.add_argument('--scanner', type=lambda p: Path(p).resolve())
     parser.add_argument('--deep', action='store_true')
+    parser.add_argument('--no-changed-comparison', action='store_true', help='same-commit main/nightly builds only')
     parser.add_argument('--isolated', action='store_true', help='run Maven as the dedicated baseline-build user (Ubuntu hosted runner)')
     try:
         sys.exit(main(parser.parse_args()))

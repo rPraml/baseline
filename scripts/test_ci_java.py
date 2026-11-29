@@ -14,6 +14,43 @@ END = START + 2_000_000_000
 SUITE = b'<testsuite tests="1" errors="0" failures="0" skipped="0"><testcase/></testsuite>'
 
 
+class ReactorTest(unittest.TestCase):
+    def pom(self, project, module, body):
+        path = project / module / 'pom.xml'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f'<project xmlns="{gate.MAVEN_NS["m"]}">{body}</project>', encoding='utf-8')
+
+    def test_literal_nested_modules_match_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            self.pom(project, '.', '<packaging>pom</packaging><modules><module>group</module></modules>')
+            self.pom(project, 'group', '<packaging>pom</packaging><modules><module>java</module></modules>')
+            self.pom(project, 'group/java', '<profiles><profile><id>pit</id></profile></profiles>')
+            gate.reactor(project, {'.': 'pom', 'group': 'pom', 'group/java': ['surefire']})
+            with self.assertRaisesRegex(ValueError, 'undeclared or repeated reactor module: group/java'):
+                gate.reactor(project, {'.': 'pom', 'group': 'pom'})
+
+    def test_profile_modules_rejected_in_root_and_nested_poms_regardless_of_activation(self):
+        for module in ('.', 'group'):
+            for activation in ('', '<activation><activeByDefault>true</activeByDefault></activation>'):
+                with self.subTest(module=module, activation=activation), tempfile.TemporaryDirectory() as directory:
+                    project = Path(directory)
+                    profile = (f'<profiles><profile><id>extra</id>{activation}'
+                               '<modules><module>extra</module></modules></profile></profiles>')
+                    for name in ('.', 'group'):
+                        children = '<modules><module>group</module></modules>' if name == '.' else ''
+                        self.pom(project, name, '<packaging>pom</packaging>' + children + (profile if name == module else ''))
+                    with self.assertRaisesRegex(ValueError, 'profile-declared modules are unsupported'):
+                        gate.reactor(project, {'.': 'pom', 'group': 'pom'})
+
+    def test_maven_subprojects_syntax_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            self.pom(project, '.', '<packaging>pom</packaging><subprojects><subproject>a</subproject></subprojects>')
+            with self.assertRaisesRegex(ValueError, 'subprojects syntax is unsupported'):
+                gate.reactor(project, {'.': 'pom'})
+
+
 class EvidenceTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -142,9 +179,9 @@ class ChangedAndCriticalTest(unittest.TestCase):
         path = self.root / name
         path.write_text(path.read_text().replace(old, new))
 
-    def evaluate(self, head):
+    def evaluate(self, head, **kwargs):
         with contextlib.redirect_stdout(io.StringIO()):
-            return gate.coverage_gates(self.git, self.base, head, self.policy, self.rows)
+            return gate.coverage_gates(self.git, self.base, head, self.policy, self.rows, **kwargs)
 
     def test_changed_coverage_multimodule_pass_and_fail(self):
         self.change(self.a, 'return 1', 'return 2')
@@ -176,8 +213,18 @@ class ChangedAndCriticalTest(unittest.TestCase):
         (self.root / 'README').write_text('non-Java change')
         self.assertEqual(self.evaluate(self.commit()), gate.NA)
 
-    def test_same_commit_has_no_changed_line_comparison_and_cannot_pass(self):
+    def test_same_commit_in_comparison_mode_still_holds(self):
         self.assertEqual(self.evaluate(self.base), gate.NA)
+
+    def test_same_commit_nightly_skips_only_changed_coverage(self):
+        self.assertEqual(self.evaluate(self.base, no_changed_comparison=True), gate.PASS)
+        self.rows['a/src/main/java'][b'example/Example.java'][4] = (1, 0)
+        self.assertEqual(self.evaluate(self.base, no_changed_comparison=True), gate.FAIL)
+
+    def test_no_comparison_mode_rejects_different_commits(self):
+        (self.root / 'README').write_text('different commit')
+        with self.assertRaisesRegex(ValueError, 'requires identical base and head'):
+            self.evaluate(self.commit(), no_changed_comparison=True)
 
     def test_missing_changed_source_mapping_is_an_error_not_na(self):
         self.change(self.b, 'return 1', 'return 2')
