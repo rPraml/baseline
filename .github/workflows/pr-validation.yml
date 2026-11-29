@@ -42,6 +42,11 @@ jobs:
         run: |
           python3 -B scripts/verify-jpms.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
             --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence"
+      - name: Boot AOT named-module compatibility (no implicit exception)
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -B scripts/probe-boot-aot-jpms.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
+            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence"
       - name: Actual Maven version range semantics
         if: ${{ !cancelled() }}
         run: |

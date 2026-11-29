@@ -254,7 +254,8 @@ def coverage_gates(git, base, head, policy, sources, *, no_changed_comparison=Fa
             continue
         if status == b'D' or not new.startswith(prefixes) or not new.endswith(b'.java'):
             removed = True
-        elif old_oid != new_oid:
+        elif status != b'A' and old_oid != new_oid:
+            # Added sources have no old blob; measure() already checks their complete changed-line scope.
             patch = git.run('diff', '--no-ext-diff', '--no-textconv', '--text', '--no-color', '-U0', old_oid, new_oid, '--')
             removed |= bool(re.search(rb'^@@ -[0-9]+(?:,[0-9]+)? \+[0-9]+,0 @@', patch, re.M))
     changed = threshold('changed executable lines', hit, total, 90)

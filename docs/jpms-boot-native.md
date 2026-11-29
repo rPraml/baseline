@@ -45,6 +45,24 @@ mandatory named-module JVM tests and the unchanged mutation threshold, or requir
 mutation solution/tool upgrade. The current PR does not grant either exception or release/adoption clearance.
 The weak-assertion PIT negative is still exercised separately; a negative failing correctly cannot make the positive pass.
 
+## Boot AOT: demonstrated split-package blocker
+
+A scratch `clean compile spring-boot:4.0.10:process-aot` succeeds (13.15 s), but it generates and compiles classes into
+framework-owned packages such as `org.springframework.aop.framework` and `org.springframework.context.event` in the
+application output. Launching those outputs with `-Dspring.aot.enabled=true --module-path ... --module ...` fails
+before main with `java.lang.module.ResolutionException`: the application contains a package also exported by `spring.aop`.
+This is a real JPMS split-package restriction, **not** merely a compiler-warning or missing-opens issue.
+
+Reproduce after the normal reactor build with `scripts/probe-boot-aot-jpms.py` using the same `--java`, `--maven`,
+`--repository` and `--work-dir` arguments as the JPMS verifier. It retains generation/runtime logs and returns nonzero
+on the demonstrated blocker; the hosted job does not suppress that result. No automatic patch-module rewriting,
+framework package relocation or custom plugin is proposed.
+
+**Owner approval requested:** a scoped Boot AOT/native classpath-pipeline exception while retaining mandatory named
+JVM execution, or defer native Boot adoption pending a supported modular AOT solution. A successful generation task
+is not named-module or native runtime compatibility. Actual Boot native executable behavior still needs validation;
+this evidence alone does not authorize an exception or establish that all possible integrations are impossible.
+
 ## Native Image control and limits
 
 `spikes/jpms-native/` is a dependency-free explicit module. Its script runs it through the JDK module launcher,
@@ -57,7 +75,9 @@ attempts and a primary diagnostic with both Java and driver/build temp options e
 for the diagnostic) with `no space left on device`. `/tmp` was 100% full, while disk-backed scratch had about 55 GiB
 free. No native executable was produced or run locally; this is an **environment blocker**, not a demonstrated JPMS
 technical incompatibility. Unrelated files were not deleted. Hosted CI runs the isolated build/runtime control on a
-fresh runner; its result is recorded in the coordinated report.
+fresh runner. The first hosted run passed with GraalVM CE 25.0.2+10.1: 41.2 s image generation and actual executable
+output `BASELINE_MODULE=dev.praml.jpmsnative`. This resolves the minimal native compatibility question, not the Boot AOT
+split-package blocker; see the coordinated report for links.
 
 ```sh
 export JAVA_HOME=/path/to/jdk25
@@ -69,9 +89,9 @@ bash spikes/jpms-native/run.sh
 The script uses an empty scratch output, a 2 GiB heap and two build threads. The explicit temporary-directory Native
 Image option is scoped and marked experimental. No default toolchain, release configuration or consumer was changed.
 
-**Not established:** Boot AOT processing plus modular native compilation and actual Boot native runtime. Successful
-JVM module tests or a minimal native executable would not establish this combination. This remains validation work,
-not an approved native-project exception. No global defaults or blanket reflection metadata have been added.
+**Not established:** modular Boot native compilation and actual Boot native runtime. Boot AOT's generated split-package
+failure is demonstrated above; successful JVM module tests or a minimal native executable do not establish Boot/native
+compatibility. No global defaults, approved native-project exception or blanket reflection metadata have been added.
 
 ## Coordination with #14 / PR #15
 

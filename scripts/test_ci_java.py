@@ -226,6 +226,36 @@ class ChangedAndCriticalTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires identical base and head'):
             self.evaluate(self.commit(), no_changed_comparison=True)
 
+    def test_module_descriptor_is_nonexecutable_and_holds_even_with_covered_code(self):
+        descriptor = self.root / "a/src/main/java/module-info.java"
+        descriptor.write_text("module example.a { exports example; }\n")
+        self.assertEqual(self.evaluate(self.commit()), gate.NA)
+        self.change(self.a, "return 1", "return 2")
+        self.assertEqual(self.evaluate(self.commit()), gate.NA)
+
+    def test_added_java_source_still_requires_mappings_and_coverage(self):
+        source = self.root / "a/src/main/java/example/Other.java"
+        source.write_text("package example;\nclass Other { int value() { return 1; } }\n")
+        head = self.commit()
+        with self.assertRaisesRegex(gate.jacoco.InputError, "no matching JaCoCo source"):
+            self.evaluate(head)
+        self.rows["a/src/main/java"][b"example/Other.java"] = {2: (1, 0)}
+        self.assertEqual(self.evaluate(head), gate.FAIL)
+        self.rows["a/src/main/java"][b"example/Other.java"] = {2: (0, 1)}
+        self.assertEqual(self.evaluate(head), gate.NA)  # package line still needs trusted N/A review
+
+    def test_module_descriptor_cannot_hide_executable_rows_or_nested_sources(self):
+        descriptor = self.root / "a/src/main/java/module-info.java"
+        descriptor.write_text("module example.a { exports example; }\n")
+        self.rows["a/src/main/java"][b"module-info.java"] = {1: (0, 1)}
+        with self.assertRaisesRegex(gate.jacoco.InputError, "executable JaCoCo rows for module descriptor"):
+            self.evaluate(self.commit())
+        del self.rows["a/src/main/java"][b"module-info.java"]
+        descriptor.unlink()
+        (self.root / "a/src/main/java/example/module-info.java").write_text("invalid nested source\n")
+        with self.assertRaisesRegex(gate.jacoco.InputError, "no matching JaCoCo source"):
+            self.evaluate(self.commit())
+
     def test_missing_changed_source_mapping_is_an_error_not_na(self):
         self.change(self.b, 'return 1', 'return 2')
         self.rows['b/src/main/java'].clear()

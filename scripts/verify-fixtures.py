@@ -141,7 +141,7 @@ def main() -> None:
         first_hashes = artifact_hashes()
         second_log = scratch / "reactor-timestamp-second.log"
         started = time.monotonic()
-        run(reproducible + ["clean", "install"], env=env, log=second_log)
+        run(reproducible + ["-o", "clean", "install"], env=env, log=second_log)
         second_seconds = time.monotonic() - started
         second_hashes = artifact_hashes()
         test_count = executed_tests()

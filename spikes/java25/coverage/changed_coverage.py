@@ -273,6 +273,15 @@ def measure(git, merge_base, head, root, sources):
         if not ranges:
             continue
         key = path[len(prefix):]
+        if key == b"module-info.java":
+            # A successfully compiled root JPMS descriptor has no executable bytecode/JaCoCo source entry.
+            # Keep every changed line as non-executable: callers must HOLD for trusted N/A review, not pass.
+            need(not any(mi + ci for mi, ci in sources.get(key, {}).values()),
+                 f"executable JaCoCo rows for module descriptor: {path!r}")
+            count = sum(end - start + 1 for start, end in ranges)
+            nonexecutable += count
+            print(f"{path!r}: {count} non-executable JPMS descriptor lines; trusted review required")
+            continue
         need(key in sources, f"no matching JaCoCo source for {path!r}")
         basename = key.rsplit(b"/", 1)[-1]
         if peers is None:
