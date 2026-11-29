@@ -4,7 +4,9 @@
 at main `6ae1e6d` supersedes this self-packaged candidate. Use the [official Qodana probe](../qodana/README.md)
 for the current experiment. The Dockerfile, policy controls and measurements below are retained as historical evidence.
 
-**Historical scope.** This `linux/amd64` candidate contains the complete IntelliJ IDEA **Community 2025.2.6.5** Linux distribution (build **IC-252.28539.166**), including its plugins and JetBrains Runtime (JBR), plus the sibling `style/baseline-java.xml`. It is not the earlier wrapper that mounted the vendor IDE. No vendor bytes or scanner reports are checked in. Neither distribution rights nor security clearance have been granted.
+**Historical scope.** The shared scheme and `style.sha256` were updated later for XML formatting; the historical
+image used scheme SHA-256 `b84e50cafb16a71e41d29668826715a09aba6a86c79475cdd5e5a40d8fa82f86`. These later source
+changes are not evidence of a rebuild or security clearance. This `linux/amd64` candidate contains the complete IntelliJ IDEA **Community 2025.2.6.5** Linux distribution (build **IC-252.28539.166**), including its plugins and JetBrains Runtime (JBR), plus the sibling `style/baseline-java.xml`. It is not the earlier wrapper that mounted the vendor IDE. No vendor bytes or scanner reports are checked in. Neither distribution rights nor security clearance have been granted.
 
 ## Version choice and build inputs
 

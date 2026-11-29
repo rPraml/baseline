@@ -91,6 +91,28 @@ negative control. It must run on applicable production modules before release an
 - **Compatibility breadth:** no production consumer, integration-test service, Native Image, cross-platform
   reproducibility, full Spring Boot defaults matrix, or supported Maven GA release has been validated. Maven 4.0.0-rc-7 remains a release candidate.
 
+## Java and XML formatter cleanup
+
+The official unmodified Qodana image and [shared IntelliJ scheme](../spikes/java25/style/baseline-java.xml) format
+both Java and XML. The existing wrapper supports `check` and `write`; use a narrowly scoped directory because it
+recurses into generated files. XML settings use four-space indentation, attribute wrapping and a 10,000-column XML
+margin to avoid changing significant values; Java retains its existing 140-column setting. An initial XML format
+with the default 140-column margin altered whitespace in a Maven compiler argument, so it was rejected before changes
+were applied. The adjusted scheme and [regression probe](../spikes/java25/qodana_probe.py) preserve the long test
+value. A separate mixed-content/whitespace control demonstrated that the IDE can alter significant text; this setting
+is not a guarantee for arbitrary mixed-content XML or text exceeding the margin. Do not format such files without
+semantic review.
+
+All 20 tracked XML documents were formatted in scratch with the vendor CLI. DOM comparison against Git showed that
+the 19 non-scheme documents retained element order, attributes, leaf values, nonblank text, comments, doctypes and
+processing instructions; the scheme intentionally added XML settings. The formatter check accepted all 20 and a second
+write preserved all 20 byte hashes. A deliberately misformatted XML negative exited 1 without changing its bytes;
+write/check and idempotence then passed. The existing Java formatter positive/negative, repair, idempotence and
+Checkstyle complement matrix also passed; a mixed Java/XML directory was rejected, repaired and stable on a second
+write. The separate spike build passed 3 tests, 6/6 PIT mutants and its compiler/coverage negative controls, and the
+changed-coverage fixture and 17 edge tests passed. The official image remains owner-selected, with security clearance
+#9 open.
+
 ## PR #13 follow-up: coverage and nullness investigation
 
 The external [multi-module consumer](../fixtures/multi-module/README.md) has a POM aggregator, two independent Java
@@ -138,12 +160,12 @@ Do not interpret a green Maven result as full Verify. The following table record
 | Check | Result / evidence |
 | --- | --- |
 | Maven / JDK | Maven 4.0.0-rc-7, Azul 25.0.5.1; checksum-verified wrapper bootstrap |
-| Reactor | Online and offline clean installs passed, 7 unit/integration tests, zero skipped; local warm 73.37 s / 67.48 s under shared load |
+| Reactor | Post-format online/offline clean installs passed, 7 unit/integration tests, zero skipped; local warm 33.84 s / 31.28 s |
 | Consumer inheritance | Both parents successfully consumed by isolated offline generic and Boot copies; Boot 4.0.10 effective BOM/plugin and repackage execution checked. A separate multi-module consumer checks catalog-to-checkout inheritance and a failing coverage fixture. |
 | Negative fixtures | Raw/deprecated lint, Error Prone, NullAway, Checkstyle, failing processor and reduced JaCoCo coverage rejected with diagnostic markers |
 | Reproducibility | Five JARs byte-identical across two clean builds under the same local inputs; not cross-OS/JDK |
 | PIT | Generic fixture 2/2 mutants killed; weak-test fixture failed the 75% gate |
-| Formatter | Official-image check accepted 11 source files and one generated file after write; owner selected the official image, without independently confirming legal scope or vendor support; production security clearance remains #9 |
+| Formatter | 20 XML documents formatted and rechecked, second write byte-identical; XML negative check exited 1, repair and long-value/comment checks passed. Java positive/negative and idempotence matrix passed. Owner selected the official image; production security clearance remains #9. |
 | Security/license/SBOM/OSV | **Not cleared; blockers above** |
 | Trusted changed/security coverage, CI and Central | **Not implemented/validated; tracked follow-ups above** |
 | Independent review | Fresh-context AI review identified missing-data fail-open, external-consumer, assertion and wrapper-lock gaps; addressed or retained as explicit blockers. Human review pending |

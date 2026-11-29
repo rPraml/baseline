@@ -30,7 +30,10 @@ unresolved requirements.
 - Do not change thresholds, lint categories, security policy, protected workflow definitions or suppressions without
   owner approval.
 - Do not commit credentials, generated outputs, downloaded vendor images or private test data.
-- Format Java with the pinned official-image wrapper and use Checkstyle for the rules it complements. The owner selected
+- Format Java and XML with `spikes/java25/qodana/format check|write <scoped-directory>` and use Checkstyle for the
+  Java rules it complements. The wrapper recursively includes generated files; scope or clean the tree first. Review
+  XML values and semantic whitespace after formatting; see [formatter evidence](spikes/java25/qodana/README.md).
+  The owner selected
   the unmodified official Qodana image; this is not independent confirmation of standalone use rights or vendor support.
   Verify entrypoint compatibility for each digest update. Production security clearance remains #9/#3; no waiver or
   redistribution is authorized, and the formatter is not enabled as a released-parent or CI gate.

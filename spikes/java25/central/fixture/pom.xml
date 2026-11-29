@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.1.0" root="true">
+<project xmlns="http://maven.apache.org/POM/4.1.0"
+         root="true">
     <modelVersion>4.1.0</modelVersion>
     <groupId>example.invalid.baseline</groupId>
     <artifactId>central-loopback</artifactId>
@@ -73,7 +74,9 @@
                 <executions>
                     <execution>
                         <phase>package</phase>
-                        <goals><goal>jar-no-fork</goal></goals>
+                        <goals>
+                            <goal>jar-no-fork</goal>
+                        </goals>
                     </execution>
                 </executions>
             </plugin>
@@ -88,7 +91,9 @@
                 <executions>
                     <execution>
                         <phase>package</phase>
-                        <goals><goal>jar</goal></goals>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
                     </execution>
                 </executions>
             </plugin>
