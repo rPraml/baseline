@@ -35,7 +35,7 @@ These flags serve compiler tools, not named application modules. See [the indivi
 
 ### #19 — JPMS mandate and compatibility
 
-Canonical Java/architecture policy now requires technically feasible JPMS for all **new** libraries and applications,
+[ADR 001](adr-001-jpms.md) records the decision and rejected alternatives. Canonical Java/architecture policy now requires technically feasible JPMS for all **new** libraries and applications,
 including Boot. Existing projects are not forced to migrate. Demonstrated new-project exceptions need owner approval.
 
 The parent no longer forces Surefire/Failsafe onto the classpath. Standard Enforcer `requireFilesExist`, activated by
@@ -66,7 +66,7 @@ and is consumer-overridable. Wrapper distribution/checksum and Java 25 LTS CI re
 
 `verify-toolchain-ranges.py` reads the actual POM ranges and uses Maven's own `VersionRange`/`DefaultArtifactVersion`, not a
 custom comparator. It checks RC6/Maven 3 rejection, exact RC7 and Maven 4 GA/5/6 acceptance, Java 24 rejection and 25/26/30 acceptance.
-It also runs the actual parent on reference Java/Maven and optionally an older JDK/Maven. Semantic acceptance of future versions
+It also runs the actual parent on reference Java/Maven and optionally an older JDK/Maven. A separate scratch control demonstrated existing-project profile deactivation (3.70 s), default missing-descriptor rejection (2.66 s), and an explicit consumer compiler-release 24 override on JDK 25 with clean verify (12.26 s). This changes the target, not the minimum build JDK. Semantic acceptance of future versions
 is **not** a compatibility certification. The actual Java 21 rejection passed. An actual Maven 3.9.9 attempt failed earlier in
 model processing (JUnit dependency-management version resolution), not at Enforcer; no false minimum-rule pass is claimed.
 
@@ -111,7 +111,7 @@ Reference: Zulu OpenJDK 25.0.5.1, Maven 4.0.0-rc-7, Linux. Measurements are host
 | PIT negative | Passed: weak assertion failed the unchanged 75% threshold even though named PIT positive remained failing. Full fixture run 283 s, overall exit 1 (correctly not green). |
 | Isolated GraalVM local build/runtime | Local JVM named launch passed; local native driver blocked by full `/tmp`. **Hosted GraalVM CE 25.0.2+10.1 built in 41.2 s and the executable printed the exact named module; successful runtime demonstrated**, not Boot/native certification. |
 | Python/formatter/security tests | Final configured run: 65 script tests passed (5.30 s), 17 coverage tests passed (1.47 s); official formatter left all 55 Java/XML inputs unchanged. First unconfigured test attempt lacked license-expression (not a pass); hash-pinned dependencies/scorer were then provisioned as CI does. Security clearance remains external. |
-| Hosted CI | [First run 46275311263](https://github.com/rPraml/baseline/actions/runs/46275311263), 4m09s: native build/runtime, 62 script tests + 17 coverage tests, Gitleaks and formatter passed. Compatibility reproduced PIT failure while later JPMS/range controls passed; ordinary/explicit-timestamp builds were reproducible on Temurin. Maven/evidence failed on missing `module-info.java` JaCoCo mapping (addressed below); rollout clearance deliberately failed for #9/#12. Final follow-up run pending. |
+| Hosted CI | [First run 46275311263](https://github.com/rPraml/baseline/actions/runs/46275311263), 4m09s: native build/runtime, 62 script tests + 17 coverage tests, Gitleaks and formatter passed. Compatibility reproduced PIT failure while later JPMS/range controls passed; ordinary/explicit-timestamp builds were reproducible on Temurin. Maven/evidence failed on missing `module-info.java` JaCoCo mapping (addressed below); rollout clearance deliberately failed for #9/#12. [Second full code run 46275838495](https://github.com/rPraml/baseline/actions/runs/46275838495) completed in 5m04s; detailed results below. |
 | Independent review | Fresh-context Luna review completed (57 s); its wrapper-path finding was rejected against the actual custom `mvnw` source and direct `lib/maven-artifact` filesystem check. No code change needed. The reviewer did not load the supplied Python prerequisite environment, so its partial suite is not the clean configured run above. Primary reviewed gates/credentials; human approval pending. |
 
 ### Coverage compatibility discovered by hosted CI
@@ -125,14 +125,30 @@ an existing deletion-diff attempt against Git's nonexistent zero old-object ID; 
 inspection, not changed coverage. Positive/missing/uncovered new-source and descriptor controls were added. No denominator,
 threshold, security scope or #12 approval rule was weakened.
 
+### Final code-run evidence (193ff7d)
+
+[Hosted run 46275838495](https://github.com/rPraml/baseline/actions/runs/46275838495) completed with the expected **non-green** result:
+
+- 65 script tests and 17 coverage tests, Gitleaks and official IntelliJ compatibility checks passed.
+- GraalVM CE 25.0.2+10.1 built the isolated named module in 55.8 s and **ran the native executable** with the expected module identity.
+- Ordinary reactor build 46.59 s; explicit-timestamp clean builds 34.05 s / 33.26 s (second offline), five JARs identical, eight tests with no skips.
+- All original lint/processor/coverage/no-tests controls, installed parents, multi-module tests and weak-test PIT negative passed their intended assertions. Named JVM/Boot runtime controls passed in 16.29 s; Maven-native version checks passed.
+- PIT positive still failed before mutation. Boot AOT generation succeeded in 9.45 s, but named AOT startup failed with the demonstrated split-package `ResolutionException`. Compatibility logs were uploaded; neither failure was suppressed.
+- Independent JaCoCo evidence and all overall 80% gates passed; changed executable lines were 6/6 and security-critical lines 4/4. **41 non-executable changed lines retain the trusted N/A hold**, exiting 3 under #12—not a coverage approval.
+- CycloneDX inventory reconciled 52 resolved dependencies across eight modules (58 listed components); license checks passed for 51 external components and OSV reported zero non-blocking findings in the listed scope. This is not toolchain/container/release clearance.
+- The deliberate rollout-clearance job still failed for #9/#12. Main-only Sonar, production adoption and releases remain outside this PR's approval.
+
 ## Work accounting and bounded attempts
 
-Primary: `openai-codex/gpt-6.1-sol`, high reasoning, fresh session/worktree. Six bounded implementation/investigation tasks and one fresh-context review used
+Primary: `openai-codex/gpt-6.1-sol`, high reasoning, fresh session/worktree. Six bounded implementation/investigation tasks and two fresh-context reviews used
 `openai-codex/gpt-6-luna` (catalog verified available; input/output $0.10/$0.50 per million, cached input $0.01).
-The six investigation tasks' combined reported cost was $0.05444704; fresh review added $0.00520474 (total $0.05965178); overlapping wall durations were 115/258/378 s for the first wave and
-97/113/368 s for the second. Catalog prices are estimates, not provider billing. At 14:58 UTC (~41 minutes elapsed), the primary session recorded 127,853 input / 51,357 output / 6,848,768 cached-input
-tokens and estimated catalog cost $1.45415280; this excludes later integration turns and is not provider billing.
-Final evidence below records elapsed time; exact per-issue cost cannot be separated in this coordinated session.
+The six investigation tasks' combined reported cost was $0.05444704; reviews added $0.00520474 and $0.00270598 (total $0.06235776); overlapping wall durations were 115/258/378 s for the first wave and
+97/113/368 s for the second. Catalog prices are estimates, not provider billing. At 15:05 UTC (~47 minutes elapsed), the primary session recorded 137,712 input / 61,479 output / 8,797,696 cached-input
+tokens and estimated catalog cost $1.76998360; combined recorded estimate $1.83234136 before final documentation/reporting turns.
+Provider billing and exact primary per-issue allocations are unavailable. Luna task attribution: #17 $0.00634482 / 368 s;
+#18 $0.01372518 / 378 s; #20 $0.00511696 / 113 s; #19 investigations/reviews $0.03717080 / overlapping 115, 258, 97, 57 and 26 s.
+The final read-only review found no new concrete defects and independently ran all 65 configured script tests successfully
+(5.17 s). Primary retained responsibility for the final gate/security decisions; human review remains mandatory.
 
 Repairs were bounded: initial fixture integration exposed missing readability/export contracts and split packages;
 Boot then exposed a genuine Failsafe fat-JAR selection issue (fixed with a standard configuration). Compiler ablations
