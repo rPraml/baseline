@@ -5,12 +5,31 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>dev.praml</groupId>
     <artifactId>baseline-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <packaging>pom</packaging>
     <name>Baseline Java parent</name>
     <description>Versioned Java 25 build defaults for Maven consumers.</description>
+    <url>https://github.com/rPraml/baseline</url>
+    <licenses>
+        <license>
+            <name>Apache-2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <id>rPraml</id>
+            <name>Roland Praml</name>
+            <url>https://github.com/rPraml</url>
+        </developer>
+    </developers>
+    <scm>
+        <connection>scm:git:https://github.com/rPraml/baseline.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/rPraml/baseline.git</developerConnection>
+        <url>https://github.com/rPraml/baseline</url>
+    </scm>
     <properties>
-        <baseline.version>0.1.0-SNAPSHOT</baseline.version>
+        <baseline.version>0.1.0</baseline.version>
         <maven.compiler.release>25</maven.compiler.release>
         <maven.compiler.showWarnings>true</maven.compiler.showWarnings>
         <lombok.version>1.18.48</lombok.version>

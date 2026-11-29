@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Credential-free, no upload. Run from a clean checkout with Java 25.
+set -euo pipefail
+work=${1:?Supply an absolute, nonexistent scratch directory outside the checkout}
+mkdir -m 700 "$work"
+commit=$(git rev-parse HEAD)
+python3 -B scripts/central_release.py build --commit "$commit" --directory "$work/first"
+python3 -B scripts/central_release.py build --commit "$commit" --directory "$work/second"
+diff -ru "$work/first" "$work/second"
+echo 'PASS: repeated clean Maven builds match, including POMs, JARs and SBOMs'
+
+GNUPGHOME=$(mktemp -d)
+export GNUPGHOME
+trap 'gpgconf --kill gpg-agent || :; rm -rf -- "$GNUPGHOME"' EXIT
+# Exercise the release passphrase path without reading any configured secret.
+export GPG_PASSPHRASE=rehearsal-only
+printf '%s\n' "$GPG_PASSPHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 --quick-generate-key \
+    'Baseline throwaway test <release-test@example.invalid>' rsa2048 sign 1d
+gpgconf --kill gpg-agent
+fingerprint=$(gpg --batch --with-colons --list-keys | awk -F: '$1 == "fpr" {print $10}')
+python3 -B scripts/central_release.py sign --commit "$commit" --directory "$work/first" \
+    --fingerprint "$fingerprint" --bundle "$work/never-upload.zip"
+# Verify with only the public key, in a separate keyring.
+mkdir -m 700 "$GNUPGHOME/public"
+gpg --batch --export "$fingerprint" | gpg --homedir "$GNUPGHOME/public" --batch --import
+GNUPGHOME="$GNUPGHOME/public" python3 -B scripts/central_release.py validate \
+    --commit "$commit" --directory "$work/first" --fingerprint "$fingerprint" --bundle "$work/never-upload.zip"

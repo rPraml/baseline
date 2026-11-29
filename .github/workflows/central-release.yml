@@ -1,0 +1,172 @@
+name: Baseline Central release preparation
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of the reviewed 0.1.0 commit on protected main
+        required: true
+        type: string
+      sign_bundle:
+        description: Request production signing (requires the release-signing environment)
+        type: boolean
+        default: false
+      upload_bundle:
+        description: Request USER_MANAGED validation upload (separate approval; never publishes)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baseline-central-release
+  cancel-in-progress: false
+
+jobs:
+  verify-ref:
+    name: Bind candidate to main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      COMMIT: ${{ inputs.commit }}
+      SIGN: ${{ inputs.sign_bundle }}
+      UPLOAD: ${{ inputs.upload_bundle }}
+    steps:
+      - run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == rPraml/baseline && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$COMMIT" == "$GITHUB_SHA" ]]
+          [[ "$UPLOAD" != true || "$SIGN" == true ]]
+
+  deep:
+    needs: verify-ref
+    uses: ./.github/workflows/maven-candidate.yml
+    with:
+      candidate: true
+      deep: true
+
+  build:
+    name: Build and verify the unsigned Central payload
+    needs: verify-ref
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          overwrite-settings: false
+      - run: python3 -B scripts/central_release.py build --commit "$GITHUB_SHA" --directory "$RUNNER_TEMP/unsigned"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-central-payload
+          path: ${{ runner.temp }}/unsigned/
+          if-no-files-found: error
+          retention-days: 14
+
+  sign:
+    name: Sign and attest the verified payload
+    if: inputs.sign_bundle
+    needs: [deep, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    environment: release-signing
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-central-payload
+          path: ${{ runner.temp }}/unsigned
+      - name: Verify manifest, sign exact bytes and validate ZIP offline
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          SIGNER: ${{ vars.BASELINE_GPG_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          : "${GPG_PRIVATE_KEY:?Missing signing key}" "${GPG_PASSPHRASE:?Missing passphrase}" "${SIGNER:?Missing fingerprint}"
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          trap 'gpgconf --kill gpg-agent || :; rm -rf -- "$GNUPGHOME"' EXIT
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --no-tty --import
+          unset GPG_PRIVATE_KEY
+          mkdir "$RUNNER_TEMP/signed"
+          python3 -B scripts/central_release.py sign --commit "$GITHUB_SHA" --fingerprint "$SIGNER" \
+            --directory "$RUNNER_TEMP/unsigned" --bundle "$RUNNER_TEMP/signed/central-bundle.zip"
+          cp "$RUNNER_TEMP/unsigned/manifest.json" "$RUNNER_TEMP/signed/"
+          cp -R "$RUNNER_TEMP/unsigned/sbom" "$RUNNER_TEMP/signed/"
+          cd "$RUNNER_TEMP/signed"
+          sha256sum central-bundle.zip manifest.json sbom/*.cdx.json | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/signed/central-bundle.zip
+            ${{ runner.temp }}/signed/manifest.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-central-bundle
+          path: ${{ runner.temp }}/signed/
+          if-no-files-found: error
+          retention-days: 30
+
+  upload:
+    name: Stage the attested ZIP for Central validation only
+    if: inputs.upload_bundle
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: central-staging
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-central-bundle
+          path: ${{ runner.temp }}/signed
+      - name: Verify provenance and current source before upload
+        working-directory: ${{ runner.temp }}/signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" == "$GITHUB_SHA" ]]
+          sha256sum --check SHA256SUMS
+          for subject in central-bundle.zip manifest.json; do
+            gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/central-release.yml" \
+              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
+          done
+          jq -r '.sha256 | to_entries[] | select(.key | startswith("sbom/")) | "\(.value)  \(.key)"' \
+            manifest.json | sha256sum --strict --check
+      - name: Request USER_MANAGED validation (no automatic retry)
+        working-directory: ${{ runner.temp }}/signed
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${CENTRAL_USERNAME:?Missing Portal token username}" "${CENTRAL_PASSWORD:?Missing Portal token password}"
+          bearer=$(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64 -w 0)
+          printf '::add-mask::%s\n' "$bearer"
+          status=$(printf 'Authorization: Bearer %s\n' "$bearer" | curl --disable --silent --show-error \
+            --proto '=https' --max-time 90 --header @- --output response --write-out '%{http_code}' \
+            --form 'bundle=@central-bundle.zip;type=application/octet-stream' \
+            'https://central.sonatype.com/api/v1/publisher/upload?publishingType=USER_MANAGED&name=baseline-0.1.0')
+          [[ "$status" == 201 ]] || { echo "Central upload returned HTTP $status; inspect the Portal before retrying." >&2; exit 1; }
+          deployment=$(<response)
+          [[ "$deployment" =~ ^[0-9a-fA-F-]{36}$ ]]
+          printf 'Central deployment ID: `%s` (uploaded, not validated or published).\n' "$deployment" >> "$GITHUB_STEP_SUMMARY"

@@ -5,8 +5,9 @@
 **Current follow-up:** [#17–#20 implementation and limitations](implementation-report-17-20.md) supersedes the original timestamp, exclusive-version and classpath-fixture descriptions below. Release timestamps are explicit; minimum-only ranges accept newer versions without certifying them. New Java/Boot fixtures are named modules. The supported classpath PIT/native pipelines are approved; named JVM fixtures remain tested. #9 is an independent follow-up, while #11/#12 remain release prerequisites. Historical verification records below describe PR #13, not the current branch.
 
 Issue [#2](https://github.com/rPraml/baseline/issues/2), based on `main` after merged PR [#7](https://github.com/rPraml/baseline/pull/7).
-This is a **candidate implementation for review**, not an approved release or consumer rollout. Coordinates are
-versioned at `0.1.0-SNAPSHOT` for fixtures; no artifact was deployed or published.
+This is a **candidate implementation for review**, not an approved release or consumer rollout. The original
+verification below used `0.1.0-SNAPSHOT`. The [0.1.0 release runbook](release-central.md) covers the current coordinates
+and the Maven 4 consumer POM/bundle checks; no artifact has been deployed or published.
 
 ## Artifacts and inheritance
 

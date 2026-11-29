@@ -6,13 +6,34 @@
     <parent>
         <groupId>dev.praml</groupId>
         <artifactId>baseline-parent</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.1.0</version>
         <relativePath>../baseline-parent/pom.xml</relativePath>
     </parent>
+    <groupId>dev.praml</groupId>
     <artifactId>baseline-spring-boot-parent</artifactId>
+    <version>0.1.0</version>
     <packaging>pom</packaging>
     <name>Baseline Spring Boot parent</name>
     <description>Java build defaults plus consumer-selected Spring Boot dependency management.</description>
+    <url>https://github.com/rPraml/baseline</url>
+    <licenses>
+        <license>
+            <name>Apache-2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <id>rPraml</id>
+            <name>Roland Praml</name>
+            <url>https://github.com/rPraml</url>
+        </developer>
+    </developers>
+    <scm>
+        <connection>scm:git:https://github.com/rPraml/baseline.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/rPraml/baseline.git</developerConnection>
+        <url>https://github.com/rPraml/baseline</url>
+    </scm>
     <!-- Consumers define/import their Boot BOM; Baseline chooses neither application dependency versions nor a BOM. -->
     <build>
         <pluginManagement>

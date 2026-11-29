@@ -4,6 +4,8 @@ All notable changes will be documented here. This project has not released a ver
 
 ## Unreleased
 
+- Prepare the three 0.1.0 Maven Central artifacts, including signed-bundle rehearsal, standalone consumer verification and separately approved USER_MANAGED staging. Document single-owner native repository protection and use the owner-configured secret names; nothing published or applied (#11, #12).
+
 - Finalize PR #21 under the revised Java-pilot policy: optional application JPMS, recommended library JPMS, meaningful classpath PIT, supported classpath AOT/native runtime tests, trusted automated non-executable coverage N/A, and optional formatter/Sonar. Required CI no longer executes uncleared Qodana or an artificial release-clearance failure. #11/#12 remain release prerequisites; web/container profiles and independent Ebean work do not block the pilot.
 
 - Continue PR #21 with the officially verified current Spring Boot 4.2.0 reference, JUnit 6.1.3 and current native/security-inventory tools. Retest named JVM, AOT and actual native execution before considering any JPMS exception; retain all gates and #9/#12 blockers.
