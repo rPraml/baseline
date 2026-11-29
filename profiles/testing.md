@@ -4,7 +4,7 @@
 3. Mockito allowed; prefer real implementations.
 4. JaCoCo line coverage >=80%.
 5. Branch coverage >=80%.
-6. New and changed code coverage >=90%.
+6. Changed-code coverage >=90%; N/A is permitted only with explicit justification and trusted human approval. Missing executable coverage is not N/A. Preserve protected enforcement for issue #12.
 7. Security-critical line coverage >=95%.
 8. Coverage shortfall fails build.
 9. PIT mandatory on scheduled CI and before releases.
@@ -18,4 +18,4 @@
 17. Synthetic or demonstrably anonymized test data only.
 18. Surefire unit tests, Failsafe integration tests.
 19. Native Image runtime tests mandatory before releases for native projects.
-Define measurement scope, security-critical classification and changed-code metric before enforcement. Do not game coverage, delete tests or broadly exclude code.
+Define measurement scope, security-critical classification and changed-code measurement before enforcement. Do not game coverage, delete tests or broadly exclude code. Issue #12 tracks protected enforcement; a PR must not approve its own N/A determination.

@@ -98,6 +98,15 @@ class EvidenceTest(unittest.TestCase):
         self.write('b/target/site/jacoco/jacoco.xml', self.report(covered=False))
         self.assertTrue(self.collect()[2])
 
+    def test_missing_executable_data_is_an_error_not_na(self):
+        start = START // 10**6
+        self.write('b/target/site/jacoco/jacoco.xml', (
+            f'<report><sessioninfo id="agent" start="{start}" dump="{start + 1}"/>'
+            '<package name="example"><class name="example/Example" sourcefilename="Example.java"/>'
+            '<sourcefile name="Example.java"/></package></report>').encode())
+        with self.assertRaisesRegex(ValueError, 'no executable lines in Java module'):
+            self.collect()
+
 
 class ChangedAndCriticalTest(unittest.TestCase):
     a = 'a/src/main/java/example/Example.java'
@@ -166,6 +175,15 @@ class ChangedAndCriticalTest(unittest.TestCase):
     def test_no_java_change_does_not_pass_pr(self):
         (self.root / 'README').write_text('non-Java change')
         self.assertEqual(self.evaluate(self.commit()), gate.NA)
+
+    def test_same_commit_has_no_changed_line_comparison_and_cannot_pass(self):
+        self.assertEqual(self.evaluate(self.base), gate.NA)
+
+    def test_missing_changed_source_mapping_is_an_error_not_na(self):
+        self.change(self.b, 'return 1', 'return 2')
+        self.rows['b/src/main/java'].clear()
+        with self.assertRaisesRegex(gate.jacoco.InputError, 'no matching JaCoCo source'):
+            self.evaluate(self.commit())
 
 
 if __name__ == '__main__':

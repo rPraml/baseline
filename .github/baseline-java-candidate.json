@@ -10,6 +10,6 @@
     "fixtures/spring-boot-positive": ["surefire"]
   },
   "security_critical": ["fixtures/generic-positive/src/main/java/dev/praml/fixture/Service.java"],
-  "licenses": ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MIT"],
+  "licenses": [],
   "pit": ["fixtures/generic-positive"]
 }

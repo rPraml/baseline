@@ -230,8 +230,8 @@ def coverage_gates(git, base, head, policy, sources):
     critical = threshold('security-critical', critical_hit, critical_total, 95)
     need(not policy['security_critical'] or critical != NA, 'security-critical scope has no denominator')
     if base == head:
-        print('N/A changed coverage: scheduled build, no comparison')
-        return PASS if critical != FAIL else FAIL
+        print('N/A changed coverage: same commit, no changed-line comparison; trusted human approval required (#12)')
+        return NA if critical != FAIL else FAIL
     common = git.merge_base(base, head)
     hit = total = unmapped = 0
     for root, rows in sources.items():
@@ -251,7 +251,8 @@ def coverage_gates(git, base, head, policy, sources):
     if FAIL in (critical, changed):
         return FAIL
     if unmapped or removed or changed == NA:
-        print(f'N/A unchecked changed Java scope: {unmapped} lines without instructions; deletion={removed}; review required')
+        print(f'N/A unchecked changed Java scope: {unmapped} lines without instructions; deletion={removed}; '
+              'explicit justification and trusted human approval required (#12)')
         return NA
     return PASS
 

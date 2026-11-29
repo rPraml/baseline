@@ -38,7 +38,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           overwrite-settings: false
-      - name: Provision pinned Maven, JaCoCo and OSV
+      - name: Provision pinned Maven and security tooling
         run: |
           set -euo pipefail
           # RUNNER_TEMP is private to the runner user; Maven must be executable by baseline-build.
@@ -46,6 +46,9 @@ jobs:
           bash baseline/scripts/install-ci-maven /opt/baseline-ci
           bash baseline/scripts/install-ci-check-tool jacoco /opt/baseline-ci/jacoco-cli.jar
           bash baseline/scripts/install-ci-check-tool osv /opt/baseline-ci/osv
+          bash baseline/scripts/install-ci-check-tool cvss "$RUNNER_TEMP/baseline-cvss.cjs"
+          python3 -m pip --isolated --disable-pip-version-check install --require-hashes --only-binary=:all: \
+            --target "$RUNNER_TEMP/baseline-python" -r baseline/.github/baseline-security-requirements.txt
           sudo useradd --no-create-home --shell /usr/sbin/nologin baseline-build
           sudo -n -u baseline-build test -x /opt/baseline-ci/apache-maven-4.0.0-rc-7/bin/mvn
           sudo -n -u baseline-build test -x "$JAVA_HOME/bin/java"
@@ -71,6 +74,8 @@ jobs:
             [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || reject 'unsupported event'
           fi
           printf 'Build %s against policy base %s\n' "$HEAD" "$BASE"
+          export PYTHONPATH="$RUNNER_TEMP/baseline-python"
+          export BASELINE_CVSS_MODULE="$RUNNER_TEMP/baseline-cvss.cjs"
           args=()
           if [[ "$CANDIDATE" == true ]]; then
             [[ "$GITHUB_REPOSITORY" == rPraml/baseline ]]
@@ -87,7 +92,7 @@ jobs:
             0) status=PASS ;;
             1) status=FAIL ;;
             2) status=ERROR ;;
-            3) status='N/A (requires review)' ;;
+            3) status='N/A (justification and trusted human approval required under #12)' ;;
             *) status='ERROR (validator crashed)' ;;
           esac
           printf '### Maven, coverage and security: %s\n\nSee the job log for per-check results and evidence digests.\n' "$status" >> "$GITHUB_STEP_SUMMARY"
