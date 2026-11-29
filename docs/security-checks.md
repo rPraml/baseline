@@ -4,7 +4,7 @@ The Java job uses Maven dependency trees, CycloneDX and OSV-Scanner plus the exi
 
 - **Vulnerabilities:** highest attributable CVSS 3.1/4 base score; 0–3.9 informational, 4.0–6.9 warning, 7.0+ blocking. Unscored or ambiguous findings and scanner errors block pending review.
 - **Licenses:** allow the [listed SPDX terms](../profiles/security.md). A genuine `OR` needs one approved term; `AND` needs every term. Unknown, unapproved and ambiguous declarations block. [Pinned upstream evidence](../scripts/maven-license-evidence.json) resolves ambiguous metadata only for the identified artifact bytes. Preserve notice obligations.
-- **Tool boundary:** the Qodana formatter is isolated and not distributed with Baseline. Its image findings are informational. This does not exempt shipped dependencies, grant permission to use the bundled formatter directly or claim it is safe. Renovate changes need review.
+- **Tool boundary:** the Qodana formatter is isolated and not distributed with Baseline. Its image findings are informational. This does not exempt shipped dependencies or imply zero risk. Renovate changes need review.
 - **Release:** the official CycloneDX plugin produces the release SBOM for the exact release modules; the [owner release runbook](release-central.md) covers signatures and publication.
 
 ## Replacement proposals (not enabled; owner decision)

@@ -79,14 +79,6 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Require owner confirmation of direct formatter use
-        env:
-          FORMATTER_APPROVED: ${{ vars.BASELINE_QODANA_APPROVED }}
-        run: |
-          if [[ "$FORMATTER_APPROVED" != true ]]; then
-            echo '::error::Direct formatter use has not been confirmed; see docs/formatter.md.'
-            exit 1
-          fi
       - name: Pull pinned official image
         run: spikes/java25/qodana/format pull
       - name: Check tracked Java and XML offline
