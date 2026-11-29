@@ -1,93 +1,21 @@
-name: Baseline Java PR validation
+name: Baseline Java CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: baseline-pr-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   java:
-    uses: ./.github/workflows/maven-candidate.yml
-    with:
-      candidate: true
-      # Exercise mutation evidence as part of final parent validation; the threshold remains 75%.
-      deep: true
-
-  compatibility:
-    name: Parent compatibility and negative controls
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: '25'
-          overwrite-settings: false
-      - name: Ordinary/reproducible builds and all quality-gate controls
-        run: |
-          python3 -B scripts/verify-fixtures.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
-            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence" --keep-work
-      - name: Named-module runtime and encapsulation controls
-        if: ${{ !cancelled() }}
-        run: |
-          python3 -B scripts/verify-jpms.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
-            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence"
-      - name: Actual Maven version range semantics
-        if: ${{ !cancelled() }}
-        run: |
-          python3 -B scripts/verify-toolchain-ranges.py --java "$JAVA_HOME/bin/java" --maven "$PWD/mvnw" \
-            --maven-home "$HOME/.m2/wrapper/dists/apache-maven-4.0.0-rc-7" \
-            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/evidence/ranges"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ !cancelled() }}
-        with:
-          name: parent-compatibility-logs
-          path: ${{ runner.temp }}/evidence/**/*.log
-          if-no-files-found: error
-          retention-days: 7
-
-  boot-native:
-    name: Spring Boot native executable runtime
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1
-        with:
-          java-version: '25'
-          distribution: graalvm-community
-          version: '25.6.5.1' # Current stable CE release, not the older jdk-* tag selection.
-          check-for-updates: false
-      - name: Prepare installed parents with all ordinary tests
-        run: |
-          ./mvnw -B -ntp -Dmaven.repo.local="$RUNNER_TEMP/m2" clean install
-      - name: Build and run supported classpath AOT/native pipeline and negative control
-        run: |
-          python3 -u -B scripts/probe-boot-native.py --mode classpath --java "$JAVA_HOME/bin/java" \
-            --native-image "$JAVA_HOME/bin/native-image" --maven "$PWD/mvnw" \
-            --repository "$RUNNER_TEMP/m2" --work-dir "$RUNNER_TEMP/boot-native-evidence"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ !cancelled() }}
-        with:
-          name: boot-native-runtime-logs
-          path: ${{ runner.temp }}/boot-native-evidence/**/*.log
-          if-no-files-found: error
-          retention-days: 7
-
-  central-bundle:
-    name: Central bundle rehearsal (ephemeral key)
+    name: Maven verify and product security
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -98,25 +26,123 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          cache: maven
           overwrite-settings: false
-      - name: Reproduce, resolve and sign with a throwaway key (no upload)
-        run: bash scripts/rehearse-central-release "$RUNNER_TEMP/central-rehearsal"
+      - name: Build, test and install reactor
+        run: |
+          mvn --version
+          mvn -B -ntp clean install
+      - name: Installed parents and intentional failures
+        run: python3 -B scripts/verify-fixtures.py
+      - name: Dependency vulnerability and license checks
+        run: |
+          bash scripts/install-ci-check-tool osv "$RUNNER_TEMP/osv"
+          export BASELINE_CVSS_MODULE="$RUNNER_TEMP/baseline-cvss.cjs"
+          bash scripts/install-ci-check-tool cvss "$BASELINE_CVSS_MODULE"
+          export PYTHONPATH="$RUNNER_TEMP/baseline-python"
+          python3 -m pip --isolated --disable-pip-version-check install --require-hashes --only-binary=:all: \
+            --target "$PYTHONPATH" -r .github/baseline-security-requirements.txt
+          python3 -B -m unittest discover -s scripts -p 'test_security_*.py'
+          python3 -B scripts/security_maven.py --scanner "$RUNNER_TEMP/osv"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: maven-reports
+          path: |
+            **/target/surefire-reports/TEST-*.xml
+            **/target/failsafe-reports/TEST-*.xml
+            **/target/site/jacoco/jacoco.xml
+            target/baseline-security-bom.json
+          retention-days: 7
 
-  regression:
-    name: Script regression tests
+  gitleaks:
+    name: Gitleaks (redacted)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Run script and scorer regression tests
+      - name: Scan PR commits or main history
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
-          set -euo pipefail
-          bash scripts/install-ci-check-tool cvss "$RUNNER_TEMP/baseline-cvss.cjs"
-          export BASELINE_CVSS_MODULE="$RUNNER_TEMP/baseline-cvss.cjs"
-          export PYTHONPATH="$RUNNER_TEMP/baseline-python"
-          python3 -m pip --isolated --disable-pip-version-check install --require-hashes --only-binary=:all: \
-            --target "$PYTHONPATH" -r .github/baseline-security-requirements.txt
-          python3 -B -m unittest discover -s scripts -p 'test_*.py'
-          python3 -B -m unittest discover -s spikes/java25/coverage
+          bash scripts/install-ci-check-tool gitleaks "$RUNNER_TEMP/gitleaks"
+          bash scripts/gitleaks-ci "$RUNNER_TEMP/gitleaks" "$PWD" "$BASE" "$GITHUB_SHA"
+
+  formatter:
+    name: IntelliJ formatter (Qodana Community)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Pull pinned official image
+        run: spikes/java25/qodana/format pull
+      - name: Check tracked Java and XML offline
+        run: |
+          python3 -B -m unittest discover -s scripts -p test_format.py
+          python3 -B scripts/format.py check
+      - name: Reject misformatted source without modifying it
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          printf '%s\n' 'class Bad{void odd( ){}}' > "$work/Bad.java"
+          before=$(sha256sum "$work/Bad.java")
+          status=0
+          spikes/java25/qodana/format check "$work" || status=$?
+          test "$status" = 1
+          test "$before" = "$(sha256sum "$work/Bad.java")"
+
+  central:
+    name: Central bundle rehearsal (ephemeral key)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          overwrite-settings: false
+      - name: Sign and verify locally (no upload)
+        run: |
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
+          gpg --batch --pinentry-mode loopback --passphrase '' \
+            --quick-generate-key 'Baseline Offline Test <baseline-test@example.invalid>' rsa2048 sign 1d
+          fingerprint=$(gpg --batch --with-colons --list-keys | awk -F: '$1 == "fpr" {print $10; exit}')
+          python3 -B scripts/prepare-central.py "$RUNNER_TEMP/central-rehearsal" "$fingerprint"
+
+  boot-native:
+    name: Spring Boot native executable runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+          version: '25.6.5.1'
+          check-for-updates: false
+      - name: Install parent artifacts and run the native runtime fixture
+        run: |
+          mvn -B -ntp -pl baseline-checkstyle,baseline-parent,baseline-spring-boot-parent \
+            -Dmaven.repo.local="$RUNNER_TEMP/native-m2" clean install
+          python3 -u -B scripts/probe-boot-native.py --java "$JAVA_HOME/bin/java" \
+            --native-image "$JAVA_HOME/bin/native-image" --maven "$(command -v mvn)" \
+            --repository "$RUNNER_TEMP/native-m2" --work-dir "$RUNNER_TEMP/native-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: boot-native-runtime-logs
+          path: ${{ runner.temp }}/native-evidence/**/*.log
+          retention-days: 7

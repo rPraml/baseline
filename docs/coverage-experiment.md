@@ -1,5 +1,7 @@
 # Coverage scope and trusted automated N/A
 
+> Historical evidence. [Current standards](../STANDARDS.md) supersede these policies and commands. The previous implementation is available at [the pre-#24 revision](https://github.com/rPraml/baseline/tree/fcacba0f0082134c1473f9a99ad767f52e23ee21).
+
 Current owner policy (#10/#12, 2026-11-29) allows changed-coverage N/A for demonstrably non-executable changes without
 separate per-case human approval. Numeric thresholds remain **80% overall line/branch, 90% changed executable lines,
 95% security-critical lines**. N/A is not 100% coverage. Missing, stale or ambiguous evidence and uncovered executable

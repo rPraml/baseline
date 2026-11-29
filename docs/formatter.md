@@ -1,13 +1,15 @@
-# IntelliJ Java/XML formatter integration
+# IntelliJ formatter
 
-**Optional tooling, not a required CI gate.** IntelliJ style remains standard. The Qodana image is uncleared and is not executed by required CI; #9 continues security/update work separately and is not a release blocker. The wrapper below is historical/optional local tooling, not a claim of security clearance. No image was executed during PR #21 finalization.
+The canonical [IntelliJ code style](../spikes/java25/style/baseline-java.xml) is checked with the unmodified official JetBrains Qodana JVM Community image. The launcher pins a multi-platform index digest and selects Linux/amd64; [Renovate](../.github/renovate.json) proposes updates. Check without forwarding secrets, access tokens, the Docker socket or the checkout itself. Only staged Git-indexed Java and XML and the style XML are mounted read-only; the runtime has no network, runs as a non-root UID with no added privileges or capabilities, and writes only to bounded ephemeral mounts. Registry access is needed only to provision the image.
 
-`scripts/format.py check` checks, and `scripts/format.py write` repairs, this checkout's tracked Java and XML files using the selected unmodified, digest-pinned Qodana image and round-8 scheme from the [spike](../spikes/java25/qodana/README.md). Provision the exact amd64 image as documented there first; runtime is offline and never pulls. Python 3, Git, Docker and a non-root host user are required. A formatter error or empty scope fails; check returns the formatter's nonzero status for violations.
+The owner accepts the licensing and security considerations for direct use of the bundled formatter (PR #25). CI runs it without a separate approval gate. Do not republish or modify the image or infer redistribution rights.
 
-The script stages the **working-tree contents** of Git-indexed `*.java` and `*.xml` in a private scratch directory. It excludes every `target` directory, even if tracked, and rejects missing files and symlinks in selected paths. Untracked/ignored files and generated Maven output are not touched. Other tracked generated directories are not automatically identified; review the index and scope before use. Check never writes to the checkout; write copies back only selected files after a successful formatter run and a concurrent-change check. Do not run write concurrently with other checkout modifications. Staging does not include project `.editorconfig` or other local IDE settings; the versioned scheme is authoritative here. This is a repository-local tool, not a trusted enforcement boundary: CI must protect its script, scheme, index and scope against untrusted changes.
+In a trusted local checkout:
 
-XML formatting can alter significant whitespace, mixed content or long values; review changes and do not use write on XML whose semantics cannot be safely reviewed. The formatter is not an XML validator. The CLI does not enforce all import-order, wildcard and hard-margin rules; the existing Checkstyle checks remain necessary. The existing historical spike wrapper still accepts a whole directory and does not perform this scoping.
+```sh
+spikes/java25/qodana/format pull
+python3 -B scripts/format.py check
+python3 -B scripts/format.py write  # optional; inspect the diff, particularly XML whitespace
+```
 
-The formatter remains subject to issue #9; this decision is not a waiver or production security clearance. Hosted compatibility is now established. Security clearance remains outstanding: SBOM/OSV, native/JBR inventory and license review remain open. The reusable CI job checks compatibility only; this is not a released-parent or production gate. No derived image is published. Rerun compatibility and security checks on digest updates; seek owner decisions for unresolved findings.
-
-Run `python3 -B -m unittest -v scripts.test_format` for scope and failure controls. The real-image check/write/negative/idempotence fixtures remain necessary; the Python tests use a simulated formatter and do not establish image compatibility.
+The dry check rejects mismatches and tool errors; Checkstyle handles rules the CLI misses. On digest updates, verify clean input, a rejected formatting change and unchanged source bytes. The earlier [image probe](../spikes/java25/qodana/README.md) is historical compatibility evidence. Image CVE findings are informational under #24 because this is isolated development tooling. That is neither zero risk nor a waiver for shipped artifacts.

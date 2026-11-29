@@ -7,7 +7,7 @@
         <groupId>dev.praml</groupId>
         <artifactId>baseline-parent</artifactId>
         <version>0.1.0</version>
-        <relativePath/>
+        <relativePath>../../baseline-parent/pom.xml</relativePath>
     </parent>
     <groupId>dev.praml.fixtures</groupId>
     <artifactId>generic-positive</artifactId>

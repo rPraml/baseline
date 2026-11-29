@@ -1,5 +1,7 @@
 # Maven 4 / Java 25 compatibility spike
 
+> Historical evidence. [Current standards](../../STANDARDS.md) supersede these policies and commands. The previous implementation is available at [the pre-#24 revision](https://github.com/rPraml/baseline/tree/fcacba0f0082134c1473f9a99ad767f52e23ee21).
+
 Evidence for [issue #1](https://github.com/rPraml/baseline/issues/1), not a reusable parent, release or Baseline gate.
 The [official JetBrains container strategy](../../profiles/java.md#compatibility-spike-decisions-round-9) at
 main `6ae1e6d` supersedes self-packaging. The [Qodana formatter probe](qodana/README.md) exercised the unmodified,

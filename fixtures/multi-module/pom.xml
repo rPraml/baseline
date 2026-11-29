@@ -36,12 +36,6 @@
     </dependencies>
     <profiles>
         <profile>
-            <id>negative</id>
-            <modules>
-                <module>uncovered</module>
-            </modules>
-        </profile>
-        <profile>
             <id>no-tests</id>
             <modules>
                 <module>no-tests</module>

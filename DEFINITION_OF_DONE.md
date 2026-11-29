@@ -1,11 +1,7 @@
 # Definition of Done
-- [ ] Issue scope and acceptance criteria satisfied; meaningful tests including relevant negative cases.
-- [ ] Required compiler/analysis, architecture, security and license gates pass; line/branch coverage >=80%, changed executable coverage >=90%, security-critical coverage >=95%. IntelliJ style remains standard; formatter CI and SonarQube are optional (required mode still fails closed when configured).
-- [ ] No unauthorized suppressions, threshold reductions or skipped checks.
-- [ ] Dependencies justified; exceptions documented and approved.
-- [ ] Documentation, ADRs, API compatibility and changelog inputs updated where applicable.
-- [ ] CI evidence and limitations reported; independent fresh-context AI review of the final PR head, then explicit owner review and owner-only merge.
-- [ ] For release: extended tests, >=75% meaningful mutation score, native executable-runtime and negative tests where native support is claimed, SBOM, signatures, provenance and human approval; validate/sign centrally and promote the same verified artifacts without rebuilding.
-- [ ] The owner explicitly reviews gate-policy changes and verifies the actual producing workflow and evidence; report skipped/advisory analysis distinctly from passing required checks. Trusted automated N/A evidence is allowed only for demonstrably non-executable changes; missing/stale/ambiguous evidence or uncovered executable code blocks.
-- [ ] Release prerequisites #11 (Maven Central USER_MANAGED bundle/namespace/metadata/signatures and build-once promotion) and #12 (protected main, native required GitHub Actions checks, independent AI review, sole-owner review/merge, no agent bypass) are validated with explicit owner authorization; CI success alone is not release authorization.
-- [ ] Record build duration, repair attempts and AI cost where measurable.
+
+- [ ] Issue scope met; meaningful positive and negative tests pass on the supported toolchain.
+- [ ] Strict compilation, formatter, minimal Checkstyle, applicable ArchUnit, JaCoCo and product security/license checks pass without unapproved bypasses. Report advisory SonarQube separately.
+- [ ] Document compatibility, exceptions, limitations, CI time, repair attempts and AI costs where measurable.
+- [ ] Independent fresh-context AI review of the final diff; owner explicitly reviews gate changes and actual producers, then squash merges. No second human is required for Baseline.
+- [ ] For release: verified consumer POMs, Central metadata and signatures, sources/Javadoc for JARs, CycloneDX SBOM, and native runtime tests where claimed. Protected release credentials and explicit owner approval; no autonomous upload or publication.

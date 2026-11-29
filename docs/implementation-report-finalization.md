@@ -1,5 +1,7 @@
 # PR #21 finalization and first Java pilot
 
+> Historical evidence. [Current standards](../STANDARDS.md) supersede these policies and commands. The previous implementation is available at [the pre-#24 revision](https://github.com/rPraml/baseline/tree/fcacba0f0082134c1473f9a99ad767f52e23ee21).
+
 Current policy: the owner's revised 2026-11-29 decisions in #3/#5/#6/#9/#10/#12/#14/#19, explicitly authorized in the
 finalization request. This report supersedes earlier PR #21 blocking conclusions; their measurements remain historical
 evidence. **Implementation CI is not release, repository-protection or consumer-change authorization.**

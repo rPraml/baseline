@@ -1,10 +1,15 @@
 """Reconcile CycloneDX with the effective Maven reactor and check dependency licenses."""
+import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
+import xml.etree.ElementTree as ET
 from urllib.parse import parse_qs, unquote
 
 from license_expression import AND, OR, ExpressionError, get_spdx_licensing
+
+import security_osv
 
 GLOBAL_LICENSES = frozenset({'Apache-2.0', 'MIT', 'EPL-1.0', 'EPL-2.0', 'BSD-2-Clause', 'BSD-3-Clause'})
 SPDX = get_spdx_licensing()
@@ -146,3 +151,25 @@ def check(bom_bytes, trees, allowed):
     elif not denied:
         print(f'PASS dependency licenses: {len(external)} external Maven components match the allowlist')
     return not denied, len(components)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--scanner', required=True, type=Path)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    # Check the root reactor, including its transitive/test fixture dependencies.
+    ns = {'m': 'http://maven.apache.org/POM/4.0.0'}
+    modules = ET.parse(root / 'pom.xml').findall('./m:modules/m:module', ns)
+    tree_paths = [root / TREE, *(root / module.text / TREE for module in modules)]
+    bom = root / BOM
+    for path in [bom, *tree_paths]:
+        path.unlink(missing_ok=True)
+    subprocess.run(['mvn', '-B', '-ntp', *GOALS], cwd=root, check=True)
+    licensed, _ = check(bom.read_bytes(), [json.loads(path.read_text()) for path in tree_paths], ())
+    scanned = security_osv.run(bom, args.scanner)
+    return int(not licensed or scanned != 0)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

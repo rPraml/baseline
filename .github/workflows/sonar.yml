@@ -1,81 +1,56 @@
-name: Baseline main-branch SonarQube
+name: SonarQube (advisory)
 
 on:
-  workflow_call:
-    secrets:
-      sonar-token:
-        description: Project-scoped token for trusted main only
-        required: false
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   sonar:
-    name: SonarQube (${{ vars.BASELINE_SONAR_MODE || 'off' }})
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    name: SonarQube main analysis (advisory)
+    if: vars.BASELINE_SONAR_HOST_URL != ''
+    environment: sonar-analysis
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      BASELINE_SONAR_MODE: ${{ vars.BASELINE_SONAR_MODE || 'off' }}
-    continue-on-error: ${{ vars.BASELINE_SONAR_MODE == 'advisory' }}
+    timeout-minutes: 12
     steps:
-      - name: Select Sonar mode (owner configuration)
-        id: mode
-        env:
-          SONAR_HOST_URL: ${{ vars.BASELINE_SONAR_HOST_URL }}
-          BASELINE_SONAR_PROJECT_KEY: ${{ vars.BASELINE_SONAR_PROJECT_KEY }}
-          TOKEN: ${{ secrets.sonar-token }}
-        run: |
-          set -euo pipefail
-          BASELINE_SONAR_MODE=${BASELINE_SONAR_MODE,,}
-          case "$BASELINE_SONAR_MODE" in
-            off) echo '### SonarQube: OFF (not run)' >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
-            advisory|required) ;;
-            *) echo '### SonarQube: ERROR (invalid mode)' >> "$GITHUB_STEP_SUMMARY"; exit 2 ;;
-          esac
-          if [[ -z "$SONAR_HOST_URL" || -z "$BASELINE_SONAR_PROJECT_KEY" || -z "$TOKEN" ]]; then
-            if [[ "$BASELINE_SONAR_MODE" == advisory ]]; then
-              echo '### SonarQube: ADVISORY ERROR (not configured)' >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            echo '### SonarQube: ERROR (required configuration missing)' >> "$GITHUB_STEP_SUMMARY"
-            exit 2
-          fi
-          echo "BASELINE_SONAR_MODE=$BASELINE_SONAR_MODE" >> "$GITHUB_ENV"
-          echo enabled=true >> "$GITHUB_OUTPUT"
-      - if: steps.mode.outputs.enabled == 'true'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          path: baseline
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          persist-credentials: false
-      - if: steps.mode.outputs.enabled == 'true'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          path: project
-          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - if: steps.mode.outputs.enabled == 'true'
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
           overwrite-settings: false
-      - if: steps.mode.outputs.enabled == 'true'
-        run: bash baseline/scripts/install-ci-maven "$RUNNER_TEMP/tools"
-      - name: Analyze exact main commit and wait for quality gate
-        if: steps.mode.outputs.enabled == 'true'
+      - name: Prepare the reactor
+        run: mvn -B -ntp clean install
+      - name: Analyze and report the quality gate
+        id: analyze
+        continue-on-error: true
         env:
-          SONAR_TOKEN: ${{ secrets.sonar-token }}
           SONAR_HOST_URL: ${{ vars.BASELINE_SONAR_HOST_URL }}
-          BASELINE_SONAR_PROJECT_KEY: ${{ vars.BASELINE_SONAR_PROJECT_KEY }}
+          SONAR_TOKEN: ${{ secrets.BASELINE_SONAR_TOKEN }}
+          SONAR_PROJECT_KEY: ${{ vars.BASELINE_SONAR_PROJECT_KEY }}
         run: |
-          set -euo pipefail
-          [[ "$(git -C project rev-parse HEAD)" == "$GITHUB_SHA" ]]
-          python3 -B baseline/scripts/sonar_ci.py --repo project --maven "$RUNNER_TEMP/tools/apache-maven-4.0.0-rc-7/bin/mvn"
-      - if: ${{ failure() && steps.mode.outputs.enabled == 'true' && env.BASELINE_SONAR_MODE == 'advisory' }}
+          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_PROJECT_KEY" ]]; then
+            echo '::error::SonarQube project or token is not configured.'
+            exit 1
+          fi
+          mvn -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
+            -Dsonar.projectKey="$SONAR_PROJECT_KEY" -Dsonar.qualitygate.wait=true
+      - name: Summarize advisory analysis
+        if: ${{ !cancelled() }}
+        env:
+          ANALYSIS_OUTCOME: ${{ steps.analyze.outcome }}
         run: |
-          echo '### SonarQube: ADVISORY ERROR (setup failed)' >> "$GITHUB_STEP_SUMMARY"
+          case "$ANALYSIS_OUTCOME" in
+            success) echo 'SonarQube advisory gate passed.' ;;
+            failure) echo '::warning::SonarQube advisory analysis or quality gate failed; see step log.' ;;
+            *) echo '::warning::SonarQube advisory analysis did not run.' ;;
+          esac | tee -a "$GITHUB_STEP_SUMMARY"

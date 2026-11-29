@@ -1,5 +1,7 @@
 # Java 25 IntelliJ formatter image — superseded historical experiment
 
+> Historical evidence. [Current standards](../../../STANDARDS.md) supersede these policies and commands. The previous implementation is available at [the pre-#24 revision](https://github.com/rPraml/baseline/tree/fcacba0f0082134c1473f9a99ad767f52e23ee21).
+
 **Do not build for adoption or publish.** The [official JetBrains strategy](../../../profiles/java.md#compatibility-spike-decisions-round-9)
 at main `6ae1e6d` supersedes this self-packaged candidate. Use the [official Qodana probe](../qodana/README.md)
 for the current experiment. The Dockerfile, policy controls and measurements below are retained as historical evidence.

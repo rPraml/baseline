@@ -18,10 +18,6 @@ def boot_version() -> str:
     return property_value(ROOT / "fixtures/spring-boot-positive/pom.xml", "spring-boot.version")
 
 
-def pit_version() -> str:
-    return property_value(ROOT / "baseline-parent/pom.xml", "pitest.version")
-
-
 def require_current_boot_archive(path: Path) -> None:
     expected = f"BOOT-INF/lib/spring-boot-{boot_version()}.jar"
     with ZipFile(path) as archive:
