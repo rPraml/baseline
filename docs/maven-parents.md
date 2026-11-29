@@ -78,10 +78,10 @@ negative control. It must run on applicable production modules before release an
   complete transitive/native inventory, signatures, provenance, or release SBOM is asserted here. Maven dependencies
   and JDK/compiler toolchain are not all cleared by the compatibility spike. Resolve #3/#9 and unscored findings; no
   exceptions granted.
-- **Coverage:** JaCoCo's 80% line/branch check is inherited but **fails open when execution data is missing**;
-  this must be made fail-closed for applicable source modules before adoption. The separate changed-line checker is
-  available from the spike, but trusted build/report binding and CI enforcement for the 90% changed-line gate remain #10/#3. The
-  95% security-critical scope is not defined or enforced; no `N/A` is silently reported as pass.
+- **Coverage:** the parent retains JaCoCo's 80% line/branch limits and Surefire `failIfNoTests` for applicable Java
+  modules. Standard JaCoCo can skip if execution data is missing; overriding `argLine` remains an owner-accepted local
+  residual risk. Trusted required CI must use a clean build, prevent skips from counting as full Verify, and validate
+  applicable reports (#3/#10). Changed-line 90% and security-critical 95% remain separate #10 requirements.
 - **CI and analysis:** no workflows were added. Formatter security scopes, SonarQube post-merge-main/nightly,
   protected checks, PIT scheduling, action pinning, and trusted permissions belong to #3/#12. Missing analysis is
   not a pass. Main-only Sonar is not run on PRs.
@@ -95,10 +95,10 @@ negative control. It must run on applicable production modules before release an
 
 The external [multi-module consumer](../fixtures/multi-module/README.md) has a POM aggregator, two independent Java
 modules and a consumer-managed dependency. Its positive clean verify and an under-covered module control were run with
-the locally installed parent. The aggregator has no executable code: its JaCoCo report/check is not applicable, **not a
-coverage pass**. An ordinary JAR with no executable production code still needs an explicit, verified classification;
-it must not be inferred merely from missing `jacoco.exec`, skipped compilation, an empty report or a missing test.
-This classification and fail-closed enforcement are not yet implemented.
+the locally installed parent. The POM aggregator and the explicitly resource-only JAR have no executable code: coverage
+is N/A, **not a coverage pass**. The resource-only fixture explicitly opts out of `failIfNoTests` only in its own POM;
+its built classes directory is checked for class files. An untested Java module fails the inherited Surefire default.
+Trusted CI must check the declared scope and cannot infer N/A from missing data, skipped compilation or missing tests.
 
 [`scripts/probe-coverage-fail-open.py`](../scripts/probe-coverage-fail-open.py) uses disposable copies and deliberately
 invokes invalid test configurations as diagnostics, never as quality-gate passes. On Maven 4 / Java 25: missing and
@@ -108,31 +108,37 @@ with overridden `argLine` **incorrectly passed** while both JaCoCo report and ch
 establish that every missing/empty data path fails: Failsafe did run in this particular fixture. A separate real run
 with `-DskipTests verify` also passed using stale execution data. No fail-closed implementation is claimed; clean,
 per-module test-session provenance, test-skip rejection, fresh data and independently verified applicability remain
-mandatory before adoption. Findings are local #2 blockers, distinct from trusted changed/security-critical coverage #10.
+the responsibility of trusted CI (#3/#10). The owner accepted local overrides/skips as residual risks, not as full
+Baseline Verify. Mandatory CI must start from a clean build; no custom coverage plugin is introduced.
 
-The standalone [NullMarked processor prototype](../baseline-nullness/README.md) and its javac/Maven controls expose the
-missing-scope problem. It is **not integrated** into the parent: no claim is made that NullAway cannot silently lose
-coverage yet. The prototype additionally rejects `@NullUnmarked`; this is a proposed conservative rule, not a new policy
-or an approved exception mechanism. Processor order, generated sources, omitted/disabled processing, Lombok and
-NullAway integration need further real consumer negative controls and independent review before any binding.
+NullAway remains enabled through Error Prone in `OnlyNullMarked`/JSpecify mode. Consumers should place `@NullMarked` in
+production package-info files (and each subpackage) or on each applicable type; generated production code must either
+be marked by its generator or have its treatment reviewed explicitly. The actual marked nullable-return negative fails
+with `NullAway`; the otherwise identical unmarked nullable-return control compiles, confirming that **an unmarked scope
+is not checked**. Generated-code analysis has not been proven. No custom
+nullness analysis framework is introduced. Review these scopes during adoption; trusted conformance checks belong to #3.
 
-Fast remains targeted local compile/test; the existing fixture verifier exercises partial local Verify and a PIT control.
-No complete fail-closed local Verify or Deep entrypoint is implemented yet; even a future local Maven Verify is not
-full Baseline Verify (formatter/security/trusted coverage and external checks remain separate). Do not label these
-partial commands as required-gate passes.
+[`scripts/local_modes.py`](../scripts/local_modes.py) runs Fast (`test`), local Verify (`clean verify`), or local
+Deep (`-Pbaseline-pitest clean verify`). Deep must target an applicable Java module with mutation targets. It prints
+PASS/FAIL/ERROR for the Maven lifecycle and explicitly reports N/A/external blockers; Verify and Deep exit nonzero even
+when Maven succeeds because full Baseline Verify remains unestablished. A successful Deep lifecycle does not by itself
+prove PIT ran: inspect its report; a project without the profile may ignore it. Native/release checks are reported not
+run, not N/A. A developer may intentionally skip tests or
+coverage locally, but such runs are not full Baseline Verify. Run trusted CI clean, without skip flags or unintended
+`argLine` overrides. Protected gate definitions and validation remain #3/#10.
 
 ## Verification record
 
 This draft is not an adoption-ready implementation. `mvn verify` alone is **not** Baseline Verify: required
-formatter, security and changed/security-critical coverage checks are not wired. In particular, JaCoCo's stock
-`check` can skip on missing execution data (for example, an overridden test `argLine`); a protected fail-closed
-missing-data check and explicit non-applicable-module handling are required before the parent can be used as a gate.
+formatter, security and changed/security-critical coverage checks are not wired. JaCoCo's stock check can skip on
+missing execution data (for example, an overridden test `argLine`); trusted CI must validate coverage applicability
+and reports as part of a clean build, without representing missing data as a pass (#3/#10).
 Do not interpret a green Maven result as full Verify. The following table records only the scopes exercised locally.
 
 | Check | Result / evidence |
 | --- | --- |
 | Maven / JDK | Maven 4.0.0-rc-7, Azul 25.0.5.1; checksum-verified wrapper bootstrap |
-| Reactor | Online and offline clean installs passed, 7 unit/integration tests, zero skipped; local warm 32.85 s / 31.51 s |
+| Reactor | Online and offline clean installs passed, 7 unit/integration tests, zero skipped; local warm 73.37 s / 67.48 s under shared load |
 | Consumer inheritance | Both parents successfully consumed by isolated offline generic and Boot copies; Boot 4.0.10 effective BOM/plugin and repackage execution checked. A separate multi-module consumer checks catalog-to-checkout inheritance and a failing coverage fixture. |
 | Negative fixtures | Raw/deprecated lint, Error Prone, NullAway, Checkstyle, failing processor and reduced JaCoCo coverage rejected with diagnostic markers |
 | Reproducibility | Five JARs byte-identical across two clean builds under the same local inputs; not cross-OS/JDK |
@@ -142,6 +148,7 @@ Do not interpret a green Maven result as full Verify. The following table record
 | Trusted changed/security coverage, CI and Central | **Not implemented/validated; tracked follow-ups above** |
 | Independent review | Fresh-context AI review identified missing-data fail-open, external-consumer, assertion and wrapper-lock gaps; addressed or retained as explicit blockers. Human review pending |
 | Follow-up multi-module | External installed-parent catalog and checkout `clean verify` passed; an under-covered module failed both 80% limits. Fixture harness also exercises this case. |
-| Follow-up coverage | Stale-data and overridden-argLine negative controls exposed false passes; missing/empty controls failed threshold with fresh partial integration-test data; corrupt data failed report generation. Fail-closed gate remains unimplemented. |
-| Follow-up NullMarked | Standalone JDK 25 javac and Maven prototype tests passed for marked/missing/fake/nested/generated cases; not wired into parent, and cannot prove NullAway execution. |
+| Follow-up coverage | Stale-data and overridden-argLine controls exposed local false passes; mandatory CI clean builds and trusted report validation are #3/#10. Resource-only N/A and an untested executable module are exercised separately. |
+| Follow-up NullMarked | Actual NullAway negative in marked code fails; unmarked and generated scopes are not guaranteed covered. The custom prototype was removed per owner direction. |
+| Local modes | Fast/Verify/Deep entrypoints added; their Maven lifecycle result is separate from full Baseline Verify. Five mode tests passed; targeted Deep Maven lifecycle passed, overall status remained incomplete. A first concurrent run collided with the fixture build; the sequential repeat passed. |
 | Repairs and cost | Iterative fixes for POM interpolation, compiler fork, source layout, fixture assertions and wrapper bootstrap; AI cost not measured |

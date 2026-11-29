@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 NEGATIVE = ROOT / "fixtures/negative"
@@ -145,6 +146,15 @@ def main() -> None:
             run(command, env=env, log=log, expected=1, marker=marker)
             print(f"PASS negative/{name}: expected failure marker {marker!r}")
 
+        unmarked_root = scratch / "unmarked-control"
+        unmarked_root.mkdir()
+        unmarked_pom, _ = prepare_case(unmarked_root, "nullaway")
+        unmarked_java = unmarked_pom.parent / "src/main/java/dev/praml/negative/Broken.java"
+        unmarked_java.write_text(unmarked_java.read_text(encoding="utf-8").replace("@NullMarked\n", ""), encoding="utf-8")
+        run(offline + ["-f", str(unmarked_pom), "clean", "compile"], env=env,
+            log=scratch / "nullaway-unmarked-control.log")
+        print("OBSERVED NullAway: unmarked nullable-return control compiled; scope is not enforced")
+
         for module in ("generic-positive", "spring-boot-positive"):
             project = scratch / f"installed-{module}"
             shutil.copytree(ROOT / "fixtures" / module, project, ignore=shutil.ignore_patterns("target"))
@@ -171,6 +181,13 @@ def main() -> None:
                     raise RuntimeError(f"Multi-module test report not clean: {report}")
         if multi_output.count("All coverage checks have been met.") < 2:
             raise RuntimeError("Multi-module coverage checks did not report success for both Java modules")
+        if not (multi / "resources/target/resources-1.0-SNAPSHOT.jar").is_file():
+            raise RuntimeError("Resource-only module did not produce its artifact")
+        if list((multi / "resources/target/classes").rglob("*.class")):
+            raise RuntimeError("Resource-only fixture unexpectedly contains production classes")
+        with ZipFile(multi / "resources/target/resources-1.0-SNAPSHOT.jar") as jar:
+            if any(name.endswith(".class") for name in jar.namelist()):
+                raise RuntimeError("Resource-only artifact unexpectedly contains production classes")
         if "BUILD SUCCESS" not in multi_output:
             raise RuntimeError("Multi-module consumer did not complete successfully")
         multi_negative = run(offline + ["-f", str(multi_pom), "-Pnegative", "clean", "verify"],
@@ -178,7 +195,9 @@ def main() -> None:
                              marker="Coverage checks have not been met")
         if "Rule violated for bundle uncovered" not in multi_negative:
             raise RuntimeError("Multi-module coverage control failed in the wrong module")
-        print("PASS multi-module: installed parent, two tested modules and negative coverage control")
+        run(offline + ["-f", str(multi_pom), "-Pno-tests", "clean", "verify"],
+            env=env, log=scratch / "multi-no-tests.log", expected=1, marker="project no-tests: No tests to run!")
+        print("PASS multi-module: tested modules, resource-only N/A, coverage and no-tests controls")
 
         effective = scratch / "spring-boot-effective-pom.xml"
         run(common + ["-f", str(ROOT / "fixtures/spring-boot-positive/pom.xml"),

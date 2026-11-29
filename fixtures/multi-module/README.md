@@ -2,7 +2,7 @@
 
 The standalone consumer parent resolves `dev.praml:baseline-parent:0.1.0-SNAPSHOT` from the local Maven repository (`relativePath` is empty), not from the Baseline checkout reactor. Its children inherit the consumer parent, the JUnit dependency (whose version is managed by Baseline), and all Baseline plugins and gates. The consumer manages the catalog version; checkout declares that dependency without a version and exercises the actual catalog code. Each Java module has its own tests and coverage check.
 
-The `negative` profile adds an intentionally under-tested module. Its test passes, but its uncovered branch must fail the inherited per-module JaCoCo check. The normal build does not include that module. No gate settings are overridden.
+The `negative` profile adds an intentionally under-tested module. Its test passes, but its uncovered branch must fail the inherited per-module JaCoCo check. The `no-tests` profile adds an executable Java module without tests and must fail the inherited Surefire `failIfNoTests`. The normal build excludes both negative modules. The explicit resource-only module sets `failIfNoTests=false` locally because it has no executable code; its artifact is inspected for class files. Coverage for the POM aggregator and this resource-only JAR is N/A, not a pass. This fixture-specific classification does not automatically validate arbitrary consumers; trusted CI must protect classification (#3/#10).
 
 From the repository root, with JDK 25, Maven 4.0.0-rc-7 and an already populated local repository (or omit `-o` to download dependencies), run:
 
@@ -26,4 +26,4 @@ grep -F 'Rule violated for bundle uncovered' /tmp/baseline-multi-negative.log
 grep -F 'Coverage checks have not been met' /tmp/baseline-multi-negative.log
 ```
 
-This exercises the implemented Maven gates, not the separately required formatter, changed-code coverage, security, license, Sonar or mutation gates. The POM-only aggregator has no coverage data; JaCoCo checks each Java module, not aggregate coverage. Failsafe is inherited but these fixtures have no integration tests.
+This exercises the implemented Maven checks, not the separately required formatter, changed-code coverage, security, license, Sonar or mutation gates. JaCoCo checks each Java module, not aggregate coverage. Failsafe is inherited but these fixtures have no integration tests. The fixture harness runs both negative profiles and checks their intended diagnostics.
