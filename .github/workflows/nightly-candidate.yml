@@ -1,0 +1,25 @@
+name: Main and nightly checks (draft)
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deep:
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' }}
+    uses: ./.github/workflows/maven-candidate.yml
+    with:
+      candidate: true
+      deep: true
+
+  sonar:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/sonar.yml
+    secrets:
+      sonar-token: ${{ secrets.BASELINE_SONAR_TOKEN }}

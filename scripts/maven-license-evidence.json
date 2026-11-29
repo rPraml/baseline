@@ -1,0 +1,20 @@
+{
+  "pkg:maven/ch.qos.logback/logback-classic@1.5.38?type=jar": {
+    "sha256": "afb439c61fa287c9e1925523b13baab03617e724406a389d48b61c2c3e46b700",
+    "ids": ["EPL-2.0", "LGPL-2.1-only"],
+    "spdx": "EPL-2.0 OR LGPL-2.1-only",
+    "source": "https://github.com/qos-ch/logback/blob/d04984a41fce42977466f45a2f076f0ee5cc4207/logback-classic/src/main/java/ch/qos/logback/classic/Logger.java"
+  },
+  "pkg:maven/ch.qos.logback/logback-core@1.5.38?type=jar": {
+    "sha256": "a855a0fc97b1d06f4efb1c3bba5ebd0eb508d8b58e68e89e4bbc23a85135c883",
+    "ids": ["EPL-2.0", "LGPL-2.1-only"],
+    "spdx": "EPL-2.0 OR LGPL-2.1-only",
+    "source": "https://github.com/qos-ch/logback/blob/d04984a41fce42977466f45a2f076f0ee5cc4207/logback-core/src/main/java/ch/qos/logback/core/pattern/util/RegularEscapeUtil.java"
+  },
+  "pkg:maven/jakarta.annotation/jakarta.annotation-api@3.0.0?type=jar": {
+    "sha256": "b01f55552284cfb149411e64eabca75e942d26d2e1786b32914250e4330afaa2",
+    "ids": ["EPL-2.0", "GPL-2.0-with-classpath-exception"],
+    "spdx": "EPL-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0",
+    "source": "https://github.com/jakartaee/common-annotations-api/blob/d456606ef104b5602700d7a2414f812e48a8a694/api/pom.xml"
+  }
+}

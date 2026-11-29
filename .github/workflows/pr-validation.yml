@@ -1,0 +1,39 @@
+name: Baseline PR validation (draft)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baseline-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  java:
+    uses: ./.github/workflows/maven-candidate.yml
+    with:
+      candidate: true
+      # Exercise the same PIT path as the schedule without merging the draft.
+      deep: ${{ github.event.pull_request.number == 16 }}
+
+  regression:
+    name: Script regression tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Run script and scorer regression tests
+        run: |
+          set -euo pipefail
+          bash scripts/install-ci-check-tool cvss "$RUNNER_TEMP/baseline-cvss.cjs"
+          export BASELINE_CVSS_MODULE="$RUNNER_TEMP/baseline-cvss.cjs"
+          export PYTHONPATH="$RUNNER_TEMP/baseline-python"
+          python3 -m pip --isolated --disable-pip-version-check install --require-hashes --only-binary=:all: \
+            --target "$PYTHONPATH" -r .github/baseline-security-requirements.txt
+          python3 -B -m unittest discover -s scripts -p 'test_*.py'
+          python3 -B -m unittest discover -s spikes/java25/coverage

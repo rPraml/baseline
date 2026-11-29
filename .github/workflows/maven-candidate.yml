@@ -1,0 +1,158 @@
+name: Baseline Java Verify
+
+on:
+  workflow_call:
+    inputs:
+      deep:
+        description: Also run the protected list of PIT targets
+        type: boolean
+        default: false
+      candidate:
+        description: Use Baseline's fixture-only policy to validate this draft
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    name: Maven, coverage, SBOM and licenses
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: baseline
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: project
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          overwrite-settings: false
+      - name: Provision pinned Maven and security tooling
+        run: |
+          set -euo pipefail
+          # RUNNER_TEMP is private to the runner user; Maven must be executable by baseline-build.
+          sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0755 /opt/baseline-ci
+          bash baseline/scripts/install-ci-maven /opt/baseline-ci
+          bash baseline/scripts/install-ci-check-tool jacoco /opt/baseline-ci/jacoco-cli.jar
+          bash baseline/scripts/install-ci-check-tool osv /opt/baseline-ci/osv
+          bash baseline/scripts/install-ci-check-tool cvss "$RUNNER_TEMP/baseline-cvss.cjs"
+          python3 -m pip --isolated --disable-pip-version-check install --require-hashes --only-binary=:all: \
+            --target "$RUNNER_TEMP/baseline-python" -r baseline/.github/baseline-security-requirements.txt
+          sudo useradd --no-create-home --shell /usr/sbin/nologin baseline-build
+          sudo -n -u baseline-build test -x /opt/baseline-ci/apache-maven-4.0.0-rc-7/bin/mvn
+          sudo -n -u baseline-build test -x "$JAVA_HOME/bin/java"
+      - name: Fresh verify, independent evidence and security checks
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD: ${{ github.sha }}
+          CANDIDATE: ${{ inputs.candidate }}
+          DEEP: ${{ inputs.deep }}
+        run: |
+          set -euo pipefail
+          reject() { echo "::error::Cannot bind checkout: $1"; exit 2; }
+          BASE=$EVENT_BASE
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            [[ "$GITHUB_BASE_REF" == main && "$GITHUB_REF" == refs/pull/*/merge ]] || reject 'expected main PR merge ref'
+            [[ "$(git -C project rev-parse HEAD^2)" == "$PR_HEAD" ]] || reject 'second parent is not the event PR head'
+            # GitHub can update the merge ref after the event payload's base SHA was recorded.
+            BASE=$(git -C project rev-parse HEAD^1)
+            git -C project merge-base --is-ancestor "$EVENT_BASE" "$BASE" || reject 'merge base is not descended from event base'
+          else
+            [[ "$GITHUB_REF" == refs/heads/main && "$BASE" == "$HEAD" ]] || reject 'expected exact main commit'
+            [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || reject 'unsupported event'
+            args+=(--no-changed-comparison)
+          fi
+          printf 'Build %s against policy base %s\n' "$HEAD" "$BASE"
+          export PYTHONPATH="$RUNNER_TEMP/baseline-python"
+          export BASELINE_CVSS_MODULE="$RUNNER_TEMP/baseline-cvss.cjs"
+          if [[ "$CANDIDATE" == true ]]; then
+            [[ "$GITHUB_REPOSITORY" == rPraml/baseline ]]
+            args+=(--candidate-policy baseline/.github/baseline-java-candidate.json)
+          fi
+          if [[ "$DEEP" == true ]]; then args+=(--deep); fi
+          set +e
+          python3 -B baseline/scripts/ci_java.py --repo project --base "$BASE" --head "$HEAD" \
+            --java "$JAVA_HOME" --maven /opt/baseline-ci/apache-maven-4.0.0-rc-7/bin/mvn \
+            --jacoco-cli /opt/baseline-ci/jacoco-cli.jar --scanner /opt/baseline-ci/osv \
+            --build "$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" --isolated "${args[@]}"
+          result=$?
+          case "$result" in
+            0) status=PASS ;;
+            1) status=FAIL ;;
+            2) status=ERROR ;;
+            3) status='N/A (justification and trusted human approval required under #12)' ;;
+            *) status='ERROR (validator crashed)' ;;
+          esac
+          printf '### Maven, coverage and security: %s\n\nSee the job log for per-check results and evidence digests.\n' "$status" >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
+
+  gitleaks:
+    name: Gitleaks (redacted)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: baseline
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: project
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan introduced history (full history on main)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+          HEAD: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          bash baseline/scripts/install-ci-check-tool gitleaks "$RUNNER_TEMP/gitleaks"
+          bash baseline/scripts/gitleaks-ci "$RUNNER_TEMP/gitleaks" "$PWD/project" "$BASE" "$HEAD"
+
+  formatter:
+    name: IntelliJ formatter (compatibility only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: baseline
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: project
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: docker pull docker.io/jetbrains/qodana-jvm-community@sha256:d14060d3c0d968c344fcbbc1f6631beeb0e4392cb38602de44a96dccd50e989c
+      - run: python3 -B baseline/scripts/format.py check --repo project
+      - if: always()
+        run: |
+          echo '### Formatter compatibility only; production clearance blocked by #9' >> "$GITHUB_STEP_SUMMARY"
+
+  clearance:
+    name: Rollout clearance (blocked)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: |
+          echo '::error::This workflow is not eligible as Baseline Verify: formatter security clearance (#9) and protected adoption (#12) remain unresolved.'
+          exit 1
