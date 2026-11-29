@@ -73,12 +73,7 @@ negative control. It must run on applicable production modules before release an
 
 ## Required gates that remain blocked/not implemented
 
-- **Formatter gate is not embedded in Maven parent build:** the official Qodana image's unchanged formatter wrapper
-  and Baseline XML passed the spike's check/write, Java 25 and idempotence tests and are used as a separate local
-  verification step. The deployment docs do not promise standalone `format.sh` use and the Community license grant
-  does not clearly cover standalone reformatting. Keep this explicitly **blocked**, not passed; confirm vendor
-  support/license scope in #9 before installing it as a consumer/required CI gate. Do not replace it with JDT,
-  Spotless, or the superseded self-packaged image.
+- **Formatter:** the owner [accepted the unmodified official Qodana JVM Community image as the selected formatter](https://github.com/rPraml/baseline/pull/7), citing the vendor FAQ for Community use in open-source and proprietary projects. This is not independent legal confirmation of standalone `format.sh` scope or vendor support. Run entrypoint compatibility regression tests on every digest update; do not redistribute or derive an image. The wrapper is not yet a Maven gate and production security clearance remains blocked in #9/#3; no security waiver is implied.
 - **Security and license clearance:** no current dependency lockfile/SBOM, OSV enforcement, license allowlist scan,
   complete transitive/native inventory, signatures, provenance, or release SBOM is asserted here. Maven dependencies
   and JDK/compiler toolchain are not all cleared by the compatibility spike. Resolve #3/#9 and unscored findings; no
@@ -93,9 +88,38 @@ negative control. It must run on applicable production modules before release an
 - **Publisher:** Portal/manual bundle semantics, Maven 4 parent-model handling, namespace, real signatures and exact
   artifact provenance require #11. This test only installs artifacts locally; no deploy endpoint or credentials are
   used.
-- **Compatibility breadth:** no production consumer, real multi-module application inheritance, integration-test
-  service, Native Image, cross-platform reproducibility, full Spring Boot defaults matrix, or supported Maven GA
-  release has been validated. Maven 4.0.0-rc-7 remains a release candidate.
+- **Compatibility breadth:** no production consumer, integration-test service, Native Image, cross-platform
+  reproducibility, full Spring Boot defaults matrix, or supported Maven GA release has been validated. Maven 4.0.0-rc-7 remains a release candidate.
+
+## PR #13 follow-up: coverage and nullness investigation
+
+The external [multi-module consumer](../fixtures/multi-module/README.md) has a POM aggregator, two independent Java
+modules and a consumer-managed dependency. Its positive clean verify and an under-covered module control were run with
+the locally installed parent. The aggregator has no executable code: its JaCoCo report/check is not applicable, **not a
+coverage pass**. An ordinary JAR with no executable production code still needs an explicit, verified classification;
+it must not be inferred merely from missing `jacoco.exec`, skipped compilation, an empty report or a missing test.
+This classification and fail-closed enforcement are not yet implemented.
+
+[`scripts/probe-coverage-fail-open.py`](../scripts/probe-coverage-fail-open.py) uses disposable copies and deliberately
+invokes invalid test configurations as diagnostics, never as quality-gate passes. On Maven 4 / Java 25: missing and
+empty data with Surefire skipped failed the coverage threshold after Failsafe generated fresh partial data; invalid
+bytes failed report generation; replaying stale valid data with Surefire skipped **incorrectly passed**; a clean build
+with overridden `argLine` **incorrectly passed** while both JaCoCo report and check skipped. These observations do not
+establish that every missing/empty data path fails: Failsafe did run in this particular fixture. A separate real run
+with `-DskipTests verify` also passed using stale execution data. No fail-closed implementation is claimed; clean,
+per-module test-session provenance, test-skip rejection, fresh data and independently verified applicability remain
+mandatory before adoption. Findings are local #2 blockers, distinct from trusted changed/security-critical coverage #10.
+
+The standalone [NullMarked processor prototype](../baseline-nullness/README.md) and its javac/Maven controls expose the
+missing-scope problem. It is **not integrated** into the parent: no claim is made that NullAway cannot silently lose
+coverage yet. The prototype additionally rejects `@NullUnmarked`; this is a proposed conservative rule, not a new policy
+or an approved exception mechanism. Processor order, generated sources, omitted/disabled processing, Lombok and
+NullAway integration need further real consumer negative controls and independent review before any binding.
+
+Fast remains targeted local compile/test; the existing fixture verifier exercises partial local Verify and a PIT control.
+No complete fail-closed local Verify or Deep entrypoint is implemented yet; even a future local Maven Verify is not
+full Baseline Verify (formatter/security/trusted coverage and external checks remain separate). Do not label these
+partial commands as required-gate passes.
 
 ## Verification record
 
@@ -109,12 +133,15 @@ Do not interpret a green Maven result as full Verify. The following table record
 | --- | --- |
 | Maven / JDK | Maven 4.0.0-rc-7, Azul 25.0.5.1; checksum-verified wrapper bootstrap |
 | Reactor | Online and offline clean installs passed, 7 unit/integration tests, zero skipped; local warm 32.85 s / 31.51 s |
-| Consumer inheritance | Both parents successfully consumed by isolated offline generic and Boot copies; Boot 4.0.10 effective BOM/plugin and repackage execution checked |
+| Consumer inheritance | Both parents successfully consumed by isolated offline generic and Boot copies; Boot 4.0.10 effective BOM/plugin and repackage execution checked. A separate multi-module consumer checks catalog-to-checkout inheritance and a failing coverage fixture. |
 | Negative fixtures | Raw/deprecated lint, Error Prone, NullAway, Checkstyle, failing processor and reduced JaCoCo coverage rejected with diagnostic markers |
 | Reproducibility | Five JARs byte-identical across two clean builds under the same local inputs; not cross-OS/JDK |
 | PIT | Generic fixture 2/2 mutants killed; weak-test fixture failed the 75% gate |
-| Formatter | Official-image check accepted 11 source files and one generated file after write; licensing/support and security clearance remain blocked (#9) |
+| Formatter | Official-image check accepted 11 source files and one generated file after write; owner selected the official image, without independently confirming legal scope or vendor support; production security clearance remains #9 |
 | Security/license/SBOM/OSV | **Not cleared; blockers above** |
 | Trusted changed/security coverage, CI and Central | **Not implemented/validated; tracked follow-ups above** |
 | Independent review | Fresh-context AI review identified missing-data fail-open, external-consumer, assertion and wrapper-lock gaps; addressed or retained as explicit blockers. Human review pending |
+| Follow-up multi-module | External installed-parent catalog and checkout `clean verify` passed; an under-covered module failed both 80% limits. Fixture harness also exercises this case. |
+| Follow-up coverage | Stale-data and overridden-argLine negative controls exposed false passes; missing/empty controls failed threshold with fresh partial integration-test data; corrupt data failed report generation. Fail-closed gate remains unimplemented. |
+| Follow-up NullMarked | Standalone JDK 25 javac and Maven prototype tests passed for marked/missing/fake/nested/generated cases; not wired into parent, and cannot prove NullAway execution. |
 | Repairs and cost | Iterative fixes for POM interpolation, compiler fork, source layout, fixture assertions and wrapper bootstrap; AI cost not measured |

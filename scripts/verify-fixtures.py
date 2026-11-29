@@ -39,8 +39,10 @@ def run(command: list[str], *, env: dict[str, str], log: Path, expected: int = 0
 
 def executed_tests() -> int:
     count = 0
-    reports = list(ROOT.glob("**/target/surefire-reports/TEST-*.xml"))
-    reports.extend(ROOT.glob("**/target/failsafe-reports/TEST-*.xml"))
+    reports = []
+    for module in ("processor", "broken-processor", "generic-positive", "spring-boot-positive"):
+        for kind in ("surefire", "failsafe"):
+            reports.extend((ROOT / "fixtures" / module / "target" / f"{kind}-reports").glob("TEST-*.xml"))
     for report in reports:
         suite = ET.parse(report).getroot()
         count += int(suite.attrib.get("tests", "0"))
@@ -151,6 +153,32 @@ def main() -> None:
             if module == "spring-boot-positive" and "spring-boot:4.0.10:repackage" not in output:
                 raise RuntimeError("Installed Spring parent did not run the consumer-selected Boot repackage")
             print(f"PASS installed consumer/{module}: isolated clean verify using local parent POMs")
+
+        multi = scratch / "multi-module"
+        shutil.copytree(ROOT / "fixtures/multi-module", multi, ignore=shutil.ignore_patterns("target"))
+        multi_pom = multi / "pom.xml"
+        multi_output = run(offline + ["-f", str(multi_pom), "clean", "verify"],
+                           env=env, log=scratch / "multi-positive.log")
+        for module in ("catalog", "checkout"):
+            if not (multi / module / "target/site/jacoco/jacoco.xml").is_file():
+                raise RuntimeError(f"Multi-module consumer produced no coverage report for {module}")
+            reports = list((multi / module / "target/surefire-reports").glob("TEST-*.xml"))
+            if not reports or not any(int(ET.parse(report).getroot().get("tests", "0")) > 0 for report in reports):
+                raise RuntimeError(f"Multi-module consumer ran no unit tests for {module}")
+            for report in reports:
+                suite = ET.parse(report).getroot()
+                if any(int(suite.get(key, "0")) for key in ("errors", "failures", "skipped")):
+                    raise RuntimeError(f"Multi-module test report not clean: {report}")
+        if multi_output.count("All coverage checks have been met.") < 2:
+            raise RuntimeError("Multi-module coverage checks did not report success for both Java modules")
+        if "BUILD SUCCESS" not in multi_output:
+            raise RuntimeError("Multi-module consumer did not complete successfully")
+        multi_negative = run(offline + ["-f", str(multi_pom), "-Pnegative", "clean", "verify"],
+                             env=env, log=scratch / "multi-negative.log", expected=1,
+                             marker="Coverage checks have not been met")
+        if "Rule violated for bundle uncovered" not in multi_negative:
+            raise RuntimeError("Multi-module coverage control failed in the wrong module")
+        print("PASS multi-module: installed parent, two tested modules and negative coverage control")
 
         effective = scratch / "spring-boot-effective-pom.xml"
         run(common + ["-f", str(ROOT / "fixtures/spring-boot-positive/pom.xml"),

@@ -30,8 +30,9 @@ unresolved requirements.
 - Do not change thresholds, lint categories, security policy, protected workflow definitions or suppressions without
   owner approval.
 - Do not commit credentials, generated outputs, downloaded vendor images or private test data.
-- Format Java with the pinned official-image wrapper and use Checkstyle for the rules it complements. **The Qodana
-  wrapper's standalone use/license and release/security clearance is not complete**; it is exercised in this spike,
-  not enabled as a released-parent or CI gate. Track #9 and #3 before adoption.
+- Format Java with the pinned official-image wrapper and use Checkstyle for the rules it complements. The owner selected
+  the unmodified official Qodana image; this is not independent confirmation of standalone use rights or vendor support.
+  Verify entrypoint compatibility for each digest update. Production security clearance remains #9/#3; no waiver or
+  redistribution is authorized, and the formatter is not enabled as a released-parent or CI gate.
 - Open a PR referencing the issue. Do not merge, release, publish or modify consumer repositories without explicit
   authorization.
