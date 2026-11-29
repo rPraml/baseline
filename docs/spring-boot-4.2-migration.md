@@ -66,7 +66,7 @@ dependencies they reject stale Boot archives, so an old 4.0 JAR cannot masquerad
   `-Pbaseline-pitest`, so its missing-plugin diagnostic was **not** valid compatibility evidence. It was corrected,
   not treated as a new JUnit incompatibility. No tests/assertions were removed.
 - Current hosted Native Build Tools 1.1.20 / GraalVM CE 25.6.5.1 built the actual Boot 4.2 classpath executable
-  (144.05 s including AOT/tool overhead), then **ran it successfully** and rejected an invalid-configuration negative.
+  (144.05 s initially, **122.15 s on the full reviewed repeat**, including AOT/tool overhead), then **ran it successfully** and rejected an invalid-configuration negative.
   It reported `BASELINE_MODULE=null`, so the probe correctly remains failing for JPMS. A separate actual named native
   compilation failed on the same generated split framework packages. See [the full evidence](implementation-report-17-20.md).
 

@@ -33,7 +33,7 @@ JUnit 6.1.3, GraalVM CE **25.6.5.1+2.1 / Java 25.0.5.1** and Native Build Tools 
 | Standard Boot native executable | Ordinary verify passed (11.10 s); Native Build Tools build succeeded in 144.05 s, image generation 2m16s; executable **ran successfully** in 0.02 s, starting/closing the real context; invalid banner-mode configuration failed in 0.01 s with the intended diagnostic |
 | Native identity | Executable printed **`BASELINE_MODULE=null`**. The diagnostic remains failing for JPMS, not a passing exception. No native-runtime success is misrepresented as named-module success. |
 | Isolated named native control | Current GraalVM built and executed the dependency-free explicit module successfully; this still does not certify Boot's AOT integration |
-| Security / license | Initial CI correctly blocked new Logback 1.6.6 ambiguous flat license metadata. Exact JAR SHA-256 and immutable upstream OR license headers were verified; evidence entries added for the globally approved EPL-2.0 alternative, **no waiver or allowlist change**. Local regenerated inventory (52 dependencies/eight modules, 58 listed components), 51 external licenses and OSV listed scope then passed. Hosted evidence repeat pending. |
+| Security / license | Initial CI correctly blocked new Logback 1.6.6 ambiguous flat license metadata. Exact JAR SHA-256 and immutable upstream OR license headers were verified; evidence entries added for the globally approved EPL-2.0 alternative, **no waiver or allowlist change**. Local regenerated inventory (52 dependencies/eight modules, 58 listed components), 51 external licenses and OSV listed scope then passed. Hosted evidence repeat passed its inventory/license/OSV scopes; the separate trusted N/A coverage hold remains. |
 | Python / formatter / secrets | First hosted run passed 69 script + 17 coverage tests, official formatter compatibility and Gitleaks. Final local configured run after new license-data negative: **70 script tests (5.70 s) + 17 coverage tests (1.25 s)** passed. |
 
 Current Boot 4.2 qualified-open ablation was also repeated: with `opens ... to spring.beans`, startup passed (1.15 s);
@@ -50,6 +50,23 @@ This standalone spike retains its own older compiler/test-plugin/JUnit aggregate
 inherit full Baseline gates. It establishes only those JVM scenarios—not current Ebean named/native compatibility,
 migration/native matrix completion or adoption clearance. Its worktree and all consumer repositories remain unchanged.
 Coordination findings were posted to #14; Phase 2 still needs the named/enhancement/native matrix.
+
+### Completed current-code hosted repeat
+
+[Run 46281743237](https://github.com/rPraml/baseline/actions/runs/46281743237), code revision `7493c11`, repeated the full
+current matrix after hash-bound license evidence was added. **70 script + 17 coverage tests**, Gitleaks, formatter and
+isolated named native execution passed. Ordinary reactor 43.14 s; explicit-timestamp clean builds 27.94 / 26.80 s
+(second offline), five JARs identical and eight tests without skips. Named JVM/Boot controls passed in 13.93 s;
+AOT generation passed in 8.66 s, while named startup still failed with a generated split-package error. Current PIT
+positive remained failing before mutation and the weak-test negative was rejected.
+
+The named Boot native attempt repeated the same split-package build failure (0.52 s). Standard Boot native build
+succeeded in **122.15 s**, actual executable startup/context passed (0.02 s), and invalid-configuration negative failed
+as intended (0.01 s). The executable again reported an unnamed module, so native JPMS remained blocked—not waived.
+CycloneDX inventory, all 51 external licenses and OSV listed scope passed, with the exact new Logback evidence verified.
+Independent JaCoCo numeric gates passed (changed 6/6, security-critical 4/4); **41 non-executable changed lines retained
+exit 3 / trusted N/A hold under #12**. The rollout-clearance job still failed for #9/#12. Overall CI is correctly
+non-green for unresolved JPMS/approval requirements, not an unexpected evidence error. No exception is requested or applied.
 
 ### Continuation review, accounting and limits
 
