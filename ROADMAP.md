@@ -1,8 +1,19 @@
 # Roadmap
 
-1. #24: simplify Java CI and release preparation; verify Maven 3/Java 25, required positive and negative checks, isolated formatter and published-form POMs. Target PR CI under ten minutes; measure rather than infer hosted time from local builds.
-2. Reconcile open work: #3 (verify and adopt ordinary security/CI jobs), #5 (finish 0.1.0 release preparation), #9 (verify formatter digest updates), #10 (changed/critical coverage design superseded; owner to confirm disposition), #11 (Central namespace and live validation), and #12 (owner-applied protected main and hosted CI timing). Observe advisory SonarQube on main when configured. See the runbooks for evidence and owner actions; no issue is closed and no settings changes are authorized here.
-3. Publish 0.1.0 only after explicit owner approval. Pilot the released version in pi-bridge with separate approval, measure friction and fix real gaps. Adopt in Sortghost next, with separate approval.
-4. Defer web/container expansion, Dependency-Track, and the independent Ebean #14 experiment. Add only what adoption requires.
+## Completed
 
-Historical reports describe earlier experiments, not current policy. No publication, consumer change, or production deployment is authorized here.
+- Java 25 / Maven 3.9+ simplification (#24, PR #25), standard JaCoCo and isolated formatter (#9, #10).
+- Manual protected Central release workflow (PR #26); successful upload and owner-reported VALIDATED status (#11). GitHub release v0.1.0 exists.
+
+## Next
+
+1. Pilot Baseline 0.1.0 in pi-bridge (#4, rPraml/pi-bridge#4). Verify public Maven resolution, measure CI duration, coverage and adoption friction. Fix concrete gaps with corrective 0.1.x releases as needed.
+2. Verify owner-applied repository protection (#12); retain human merge and release authority.
+3. Release 1.0.0 after successful pilot and explicit owner approval (#5). Adopt in Sortghost next with separate approval.
+
+## Deferred
+
+- CI/security improvements and advisory SonarQube (#3) only as concrete adoption needs arise.
+- Web/container profiles (#6), Dependency-Track and independent Ebean experiment (#14).
+
+Historical reports describe earlier experiments, not current policy. No automatic publication, merge or deployment is authorized.
